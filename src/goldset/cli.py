@@ -24,8 +24,11 @@ from .clustering import cluster_entries
 from .coverage import relative_coverage
 from .export import NothingGoldenError, export_promptfoo_yaml
 from .ingest import IngestError, ingest_file
-from .labeling import run_labeling
+from .labeling import now_iso, run_labeling
+from .models import SetRole
+from .roles import RoleLockError, assign_roles, inspect_holdout, lock_roles
 from .selection import select_candidates
+from .versioning import apply_bump, get_version
 from .workspace import DEFAULT_WORKSPACE, Workspace
 
 EXIT_OK = 0
@@ -35,7 +38,6 @@ EXIT_INPUT_ERROR = 3
 
 # Subcommands not yet implemented, with the phase that will land each.
 _PLANNED: dict[str, str] = {
-    "roles": "Phase 5 (dev/regression/holdout split)",
     "drift": "Phase 6 (drift detection)",
     "demo": "Phase 7 (keyless planted-defect demo)",
 }
@@ -145,10 +147,90 @@ def build_parser() -> argparse.ArgumentParser:
         help="also emit unconfirmed cases, marking the whole artifact CANDIDATE (not golden)",
     )
 
+    # -- roles (Phase 5) ---------------------------------------------------------------------
+    p_roles = sub.add_parser(
+        "roles",
+        help="assign/lock dev/regression/holdout roles; track holdout inspections",
+    )
+    p_roles.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
+    p_roles.add_argument("--holdout-frac", type=float, default=0.2, help="holdout fraction")
+    p_roles.add_argument("--regression-frac", type=float, default=0.4, help="regression fraction")
+    p_roles.add_argument("--lock", action="store_true", help="lock the assignment against change")
+    p_roles.add_argument("--force", action="store_true", help="re-assign even if locked")
+    p_roles.add_argument(
+        "--inspect-holdout", action="store_true",
+        help="record a holdout inspection and list holdout ids (warns if compromised)",
+    )
+    p_roles.add_argument("--out", default=None, help="write to this file (default: in place)")
+
+    # -- version (Phase 5) -------------------------------------------------------------------
+    p_ver = sub.add_parser("version", help="show or bump the suite version (patch/minor/major)")
+    p_ver.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
+    p_ver.add_argument("--bump", choices=["patch", "minor", "major"], default=None)
+    p_ver.add_argument("--reason", default="", help="reason recorded in the version history")
+    p_ver.add_argument("--out", default=None, help="write to this file (default: in place)")
+
     # -- planned (later phases) --------------------------------------------------------------
     for name, phase in _PLANNED.items():
         sub.add_parser(name, help=f"[not yet implemented - {phase}]")
     return parser
+
+
+def _cmd_roles(args: argparse.Namespace) -> int:
+    ws = _load_ws(args.workspace)
+    if ws is None:
+        return EXIT_INPUT_ERROR
+
+    if args.inspect_holdout:
+        holdout_ids, verdict = inspect_holdout(ws, now=now_iso())
+        ws.save(args.out or args.workspace)
+        print(f"holdout: {len(holdout_ids)} case(s); inspection #{verdict.inspections}")
+        if verdict.compromised:
+            print(
+                f"  WARNING: holdout inspected {verdict.inspections} times (limit {verdict.limit}) "
+                f"- its honesty is compromised; treat evaluations on it with suspicion.",
+                file=sys.stderr,
+            )
+            return EXIT_GATE
+        return EXIT_OK
+
+    try:
+        assignment = assign_roles(
+            ws,
+            holdout_frac=args.holdout_frac,
+            regression_frac=args.regression_frac,
+            force=args.force,
+        )
+    except (RoleLockError, ValueError) as exc:
+        print(f"roles error: {exc}", file=sys.stderr)
+        return EXIT_GATE if isinstance(exc, RoleLockError) else EXIT_INPUT_ERROR
+
+    if args.lock:
+        lock_roles(ws)
+    ws.save(args.out or args.workspace)
+    counts = assignment.counts()
+    print(
+        f"assigned {len(assignment.roles)} golden case(s): "
+        f"{counts[SetRole.DEVELOPMENT.value]} dev / "
+        f"{counts[SetRole.REGRESSION.value]} regression / "
+        f"{counts[SetRole.HOLDOUT.value]} holdout"
+        + ("  [locked]" if args.lock else "")
+    )
+    return EXIT_OK
+
+
+def _cmd_version(args: argparse.Namespace) -> int:
+    ws = _load_ws(args.workspace)
+    if ws is None:
+        return EXIT_INPUT_ERROR
+    if args.bump:
+        state = apply_bump(ws, args.bump, reason=args.reason or f"{args.bump} bump", now=now_iso())
+        ws.save(args.out or args.workspace)
+        print(f"version bumped to {state.current} ({args.bump})")
+    else:
+        state = get_version(ws)
+        print(f"version: {state.current}  ({len(state.history)} change(s) in history)")
+    return EXIT_OK
 
 
 def _cmd_label(args: argparse.Namespace) -> int:
@@ -344,6 +426,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_label(args)
     if args.command == "export":
         return _cmd_export(args)
+    if args.command == "roles":
+        return _cmd_roles(args)
+    if args.command == "version":
+        return _cmd_version(args)
 
     if args.command in _PLANNED:
         print(

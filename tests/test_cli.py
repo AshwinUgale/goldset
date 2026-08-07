@@ -21,7 +21,7 @@ def test_no_command_prints_help_and_exits_ok(capsys):
 
 
 def test_planned_command_reports_landing_phase(capsys):
-    assert main(["roles"]) == EXIT_INPUT_ERROR
+    assert main(["drift"]) == EXIT_INPUT_ERROR
     err = capsys.readouterr().err
     assert "not implemented yet" in err
-    assert "Phase 5" in err
+    assert "Phase 6" in err
