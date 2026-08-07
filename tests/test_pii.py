@@ -30,6 +30,13 @@ def test_credit_card_luhn_gate():
     assert rep_bad.counts.get("CREDIT_CARD") is None
 
 
+def test_credit_card_does_not_swallow_trailing_word():
+    r = Redactor()
+    out, _ = r.redact("card 4111 1111 1111 1111 twice")
+    # the space and the following word survive — the match ends on the last digit
+    assert out == "card [CREDIT_CARD] twice"
+
+
 def test_luhn_helper():
     assert _luhn_ok("4111111111111111")
     assert not _luhn_ok("1234567890123456")

@@ -1,0 +1,15 @@
+{"input": "how do I cancel my subscription?", "output": "You can cancel anytime under Account > Billing.", "signals": {}, "timestamp": 1722900000}
+{"input": "I want to cancel my subscription please", "output": "Sure — head to Account > Billing to cancel.", "signals": {}, "timestamp": 1722900100}
+{"input": "cancel my plan now", "output": "Your plan has been cancelled.", "signals": {"thumbs_down": true}, "timestamp": 1722900200}
+{"input": "how do I reset my password?", "output": "Use the 'Forgot password' link on the sign-in page.", "signals": {}, "timestamp": 1722900300}
+{"input": "I forgot my password, can you reset it?", "output": "I've sent a reset link to your email.", "signals": {}, "timestamp": 1722900400}
+{"input": "reset password for my account", "output": "A reset link is on its way.", "signals": {}, "timestamp": 1722900500}
+{"input": "what are your support hours?", "output": "We're available 9am-5pm ET, Monday to Friday.", "signals": {}, "timestamp": 1722900600}
+{"input": "when is support open", "output": "Support is open 9-5 ET on weekdays.", "signals": {}, "timestamp": 1722900700}
+{"input": "you charged my card 4111 1111 1111 1111 twice and I never authorized it!", "output": "I'm escalating this to a human agent right now.", "signals": {"escalated": true, "thumbs_down": true}, "timestamp": 1722900800}
+{"input": "I was double billed this month, this is unacceptable", "output": "Let me look into the duplicate charge.", "signals": {"escalated": true}, "timestamp": 1722900900}
+{"input": "email me the invoice at jane.doe@example.com", "output": "I've sent the invoice to your email.", "signals": {}, "timestamp": 1722901000}
+{"input": "can you send the receipt to my phone 415-555-0132", "output": "Receipts are sent by email, not SMS.", "signals": {}, "timestamp": 1722901100}
+{"input": "the app crashes every time I open the reports tab", "output": "Thanks for reporting — I've logged this for engineering.", "signals": {"tool_error": true}, "timestamp": 1722901200}
+{"input": "your API returns a 500 when I call /v1/orders", "output": "Our team is investigating the 500 errors.", "signals": {"tool_error": true, "thumbs_down": true}, "timestamp": 1722901300}
+{"input": "is my data sold to third parties?", "output": "No, we do not sell your personal data.", "signals": {}, "timestamp": 1722901400}

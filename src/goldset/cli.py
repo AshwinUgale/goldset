@@ -39,9 +39,6 @@ EXIT_GATE = 1
 EXIT_BLOCKED = 2
 EXIT_INPUT_ERROR = 3
 
-# All subcommands are implemented.
-_PLANNED: dict[str, str] = {}
-
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -203,9 +200,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_demo.add_argument("--html", default=None, help="also write a self-contained HTML report here")
 
-    # -- planned (later phases) --------------------------------------------------------------
-    for name, phase in _PLANNED.items():
-        sub.add_parser(name, help=f"[not yet implemented - {phase}]")
     return parser
 
 
@@ -541,14 +535,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_mine(args)
     if args.command == "demo":
         return _cmd_demo(args)
-
-    if args.command in _PLANNED:
-        print(
-            f"`goldset {args.command}` is not implemented yet - arriving in "
-            f"{_PLANNED[args.command]}.",
-            file=sys.stderr,
-        )
-        return EXIT_INPUT_ERROR
 
     parser.error(f"unknown command {args.command!r}")  # pragma: no cover - argparse guards this
     return EXIT_INPUT_ERROR

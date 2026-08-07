@@ -64,8 +64,10 @@ DEFAULT_DETECTORS: tuple[Detector, ...] = (
     Detector("EMAIL", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
     Detector("SSN", re.compile(r"\b\d{3}-\d{2}-\d{4}\b")),
     Detector(
+        # 13-19 digits with single space/dash separators *between* digits only, so a trailing
+        # separator (and the word after it) is never swallowed into the match.
         "CREDIT_CARD",
-        re.compile(r"\b(?:\d[ -]?){13,19}\b"),
+        re.compile(r"\b\d(?:[ -]?\d){12,18}\b"),
         validator=_luhn_ok,
     ),
     Detector(
