@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Experimental — memory-testing module (`goldset.scenarios`).** Grows the case model from a row to
+  a **Scenario** (ordered turns tagged with `session_id` / `user_id`, assertions referencing earlier
+  turns) so stateful memory regressions can be tested. The four fault types are four assertion
+  classes — `recall`, `freshness`, `attribution`, `isolation` (a negative golden) — with a
+  deterministic, word-boundary-aware checker that fails closed on a missing answer. goldset builds,
+  versions, and checks scenarios; an external runner executes them. Scenario *builder* and export to
+  follow.
 - Ingestion of JSONL / JSON logs with common field aliases, and a dependency-free PII
   detect-and-redact pass that runs before anything is stored (email, phone, SSN, Luhn-validated
   credit card, IPv4, API-key/bearer-token shapes), with an `extra_finder` hook for NER.
