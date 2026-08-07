@@ -18,7 +18,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
 from .clustering import NOISE_ID, Clustering
+from .embedding import Embedder, default_embedder
+from .taxonomy import TaxonomyNode
 
 if TYPE_CHECKING:
     from .workspace import Workspace
@@ -119,6 +123,41 @@ def relative_coverage(workspace: Workspace, *, include_noise: bool = False) -> C
             )
         )
     return CoverageReport(nodes=nodes, relative=True)
+
+
+def absolute_coverage(
+    workspace: Workspace,
+    taxonomy: list[TaxonomyNode],
+    embedder: Embedder | None = None,
+    *,
+    threshold: float = 0.4,
+) -> CoverageReport:
+    """Coverage of an **external** taxonomy (spec §III.8 gate 2) — the absolute, non-relative view.
+
+    Each confirmed golden case is matched to the taxonomy node it is most similar to (by embedding
+    cosine); a node is covered when at least one confirmed case matches it at or above the
+    ``threshold``. Nodes with no match are real gaps — including intents that never appeared, which
+    relative coverage is blind to. ``relative`` is False here.
+    """
+    embedder = embedder or default_embedder()
+    confirmed = workspace.suite.golden_cases
+    node_text = [n.text for n in taxonomy]
+    node_vecs = embedder.embed(node_text)
+
+    covered_counts = {n.id: 0 for n in taxonomy}
+    if confirmed:
+        case_vecs = embedder.embed([c.input for c in confirmed])
+        sims = case_vecs @ node_vecs.T  # (n_cases, n_nodes)
+        for r in range(sims.shape[0]):
+            j = int(np.argmax(sims[r]))
+            if float(sims[r, j]) >= threshold:
+                covered_counts[taxonomy[j].id] += 1
+
+    nodes = [
+        CoverageNode(id=n.id, label=n.label, size=0, confirmed_cases=covered_counts[n.id])
+        for n in taxonomy
+    ]
+    return CoverageReport(nodes=nodes, relative=False, taxonomy_source="external")
 
 
 def _confirmed_case_counts(workspace: Workspace, clustering: Clustering) -> dict[str, int]:

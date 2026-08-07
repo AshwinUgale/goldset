@@ -21,13 +21,16 @@ from collections.abc import Sequence
 
 from . import __version__
 from .clustering import cluster_entries
-from .coverage import relative_coverage
+from .coverage import absolute_coverage, relative_coverage
+from .drift import detect_drift
 from .export import NothingGoldenError, export_promptfoo_yaml
 from .ingest import IngestError, ingest_file
 from .labeling import now_iso, run_labeling
 from .models import SetRole
+from .priority import mine_failures
 from .roles import RoleLockError, assign_roles, inspect_holdout, lock_roles
 from .selection import select_candidates
+from .taxonomy import load_taxonomy
 from .versioning import apply_bump, get_version
 from .workspace import DEFAULT_WORKSPACE, Workspace
 
@@ -38,7 +41,6 @@ EXIT_INPUT_ERROR = 3
 
 # Subcommands not yet implemented, with the phase that will land each.
 _PLANNED: dict[str, str] = {
-    "drift": "Phase 6 (drift detection)",
     "demo": "Phase 7 (keyless planted-defect demo)",
 }
 
@@ -94,6 +96,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_cov.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
     p_cov.add_argument("--include-noise", action="store_true", help="count the noise bucket too")
+    p_cov.add_argument(
+        "--taxonomy", default=None,
+        help="external taxonomy YAML -> ABSOLUTE coverage vs spec (else relative)",
+    )
 
     # -- select (Phase 3) --------------------------------------------------------------------
     p_sel = sub.add_parser(
@@ -170,10 +176,78 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument("--reason", default="", help="reason recorded in the version history")
     p_ver.add_argument("--out", default=None, help="write to this file (default: in place)")
 
+    # -- drift (Phase 6) ---------------------------------------------------------------------
+    p_drift = sub.add_parser(
+        "drift",
+        help="detect new traffic whose intent is unrepresented in the current clusters",
+    )
+    p_drift.add_argument("new_logs", help="a .jsonl/.json of new traffic to check for drift")
+    p_drift.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
+    p_drift.add_argument(
+        "--threshold", type=float, default=0.5, help="below this nearest-cluster cosine = novel"
+    )
+    p_drift.add_argument("--no-redact", action="store_true", help="skip PII redaction (dangerous)")
+
+    # -- mine (Phase 6) ----------------------------------------------------------------------
+    p_mine = sub.add_parser(
+        "mine",
+        help="failure-mining backlog: signal-bearing entries not yet confirmed",
+    )
+    p_mine.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
+    p_mine.add_argument(
+        "--cost-threshold", type=float, default=None, help="high-cost signal cutoff"
+    )
+
     # -- planned (later phases) --------------------------------------------------------------
     for name, phase in _PLANNED.items():
         sub.add_parser(name, help=f"[not yet implemented - {phase}]")
     return parser
+
+
+def _cmd_drift(args: argparse.Namespace) -> int:
+    ws = _load_ws(args.workspace)
+    if ws is None:
+        return EXIT_INPUT_ERROR
+    if ws.clustering is None:
+        print("no clustering found; run `goldset cluster` first.", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    try:
+        new_ws = ingest_file(args.new_logs, redact=not args.no_redact)
+    except IngestError as exc:
+        print(f"drift input error: {exc}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+
+    report = detect_drift(ws, new_ws.entries, threshold=args.threshold)
+    print(
+        f"checked {report.to_dict()['n_new']} new entr(ies): "
+        f"{len(report.novel)} novel ({report.novel_fraction:.0%} drift)"
+    )
+    for e in report.novel[:10]:
+        preview = e.input[:70] + ("..." if len(e.input) > 70 else "")
+        print(f"  NOVEL (best sim {e.similarity:.2f}): {preview!r}")
+    return EXIT_OK
+
+
+def _cmd_mine(args: argparse.Namespace) -> int:
+    ws = _load_ws(args.workspace)
+    if ws is None:
+        return EXIT_INPUT_ERROR
+    report = mine_failures(ws, cost_threshold=args.cost_threshold)
+    if not report.signals_present:
+        print(
+            "no outcome signals in the logs - failure mining is unavailable (frequency-only).",
+            file=sys.stderr,
+        )
+        return EXIT_OK
+    print(
+        f"failure-mining backlog: {len(report.unconfirmed)} signal-bearing "
+        f"entr(ies) not yet confirmed"
+    )
+    print(f"  by reason: {report.by_reason}")
+    for item in report.unconfirmed[:10]:
+        preview = item["input"][:60] + ("..." if len(item["input"]) > 60 else "")
+        print(f"  {','.join(item['reasons'])}: {preview!r}")
+    return EXIT_OK
 
 
 def _cmd_roles(args: argparse.Namespace) -> int:
@@ -362,11 +436,20 @@ def _cmd_coverage(args: argparse.Namespace) -> int:
     ws = _load_ws(args.workspace)
     if ws is None:
         return EXIT_INPUT_ERROR
-    if ws.clustering is None:
-        print("no clustering found; run `goldset cluster` first.", file=sys.stderr)
-        return EXIT_INPUT_ERROR
 
-    report = relative_coverage(ws, include_noise=args.include_noise)
+    if args.taxonomy:
+        try:
+            taxonomy = load_taxonomy(args.taxonomy)
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"taxonomy error: {exc}", file=sys.stderr)
+            return EXIT_INPUT_ERROR
+        report = absolute_coverage(ws, taxonomy)
+    else:
+        if ws.clustering is None:
+            print("no clustering found; run `goldset cluster` first (or pass --taxonomy).",
+                  file=sys.stderr)
+            return EXIT_INPUT_ERROR
+        report = relative_coverage(ws, include_noise=args.include_noise)
     print(f"{report.to_dict()['label']}")
     print(
         f"  {report.covered_nodes}/{report.total_nodes} intents covered "
@@ -430,6 +513,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_roles(args)
     if args.command == "version":
         return _cmd_version(args)
+    if args.command == "drift":
+        return _cmd_drift(args)
+    if args.command == "mine":
+        return _cmd_mine(args)
 
     if args.command in _PLANNED:
         print(

@@ -18,10 +18,13 @@ negative`` / ``rating: 1``) because log schemas vary; each hit records *why* it 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .clustering import NOISE_ID, Clustering
 from .models import LogEntry
+
+if TYPE_CHECKING:
+    from .workspace import Workspace
 
 # Reason codes (also used as selection labels downstream).
 NEGATIVE_FEEDBACK = "signal:negative_feedback"
@@ -131,3 +134,44 @@ def preserve(
         if clustering is not None and clustering.cluster_for(entry.id) == NOISE_ID:
             result.add(entry.id, RARE_INTENT)
     return result
+
+
+@dataclass
+class MiningReport:
+    """The failure-mining backlog: signal-bearing entries and whether each is yet confirmed."""
+
+    signals_present: bool
+    by_reason: dict[str, int]
+    unconfirmed: list[dict[str, Any]] = field(default_factory=list)  # entries not yet golden
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "signals_present": self.signals_present,
+            "by_reason": self.by_reason,
+            "n_unconfirmed_backlog": len(self.unconfirmed),
+            "unconfirmed": self.unconfirmed,
+        }
+
+
+def mine_failures(workspace: Workspace, *, cost_threshold: float | None = None) -> MiningReport:
+    """Surface the signal-bearing entries and flag those **not yet** covered by a confirmed case.
+
+    Failure mining (spec §III.5) is only as good as the logs' outcome signals (Trap 4); when none
+    are present the report says so and the backlog is empty. An entry counts as covered when a
+    confirmed golden case was sourced from it.
+    """
+    preservation = preserve(workspace.entries, workspace.clustering, cost_threshold=cost_threshold)
+    confirmed_sources = {
+        c.metadata.source_trace for c in workspace.suite.golden_cases if c.metadata.source_trace
+    }
+    entry_input = {e.id: e.input for e in workspace.entries}
+    unconfirmed = [
+        {"entry_id": eid, "input": entry_input.get(eid, ""), "reasons": reasons}
+        for eid, reasons in preservation.reasons.items()
+        if eid not in confirmed_sources
+    ]
+    return MiningReport(
+        signals_present=preservation.signals_present,
+        by_reason=preservation._by_reason(),
+        unconfirmed=unconfirmed,
+    )
