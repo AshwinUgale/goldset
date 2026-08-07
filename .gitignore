@@ -25,3 +25,6 @@ Thumbs.db
 # Local scratch / generated stores (never commit redacted-or-not production logs)
 *.local.jsonl
 scratch/
+
+# Candid strategy / portfolio writeups stay local (portfolio pattern)
+docs/writeup-*.md
