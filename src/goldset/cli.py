@@ -19,8 +19,10 @@ import sys
 from collections.abc import Sequence
 
 from . import __version__
+from .clustering import cluster_entries
+from .coverage import relative_coverage
 from .ingest import IngestError, ingest_file
-from .workspace import DEFAULT_WORKSPACE
+from .workspace import DEFAULT_WORKSPACE, Workspace
 
 EXIT_OK = 0
 EXIT_GATE = 1
@@ -29,8 +31,6 @@ EXIT_INPUT_ERROR = 3
 
 # Subcommands not yet implemented, with the phase that will land each.
 _PLANNED: dict[str, str] = {
-    "cluster": "Phase 2 (embed + cluster + relative coverage)",
-    "coverage": "Phase 2 (embed + cluster + relative coverage)",
     "dedup": "Phase 3 (dedup + priority preservation + selection)",
     "label": "Phase 4 (human-in-the-loop labeling)",
     "export": "Phase 4 (export gate + promptfoo)",
@@ -68,10 +68,90 @@ def build_parser() -> argparse.ArgumentParser:
         help="DANGEROUS: skip PII redaction; entries are stored verbatim (warns loudly)",
     )
 
+    # -- cluster (Phase 2) -------------------------------------------------------------------
+    p_cluster = sub.add_parser(
+        "cluster",
+        help="embed inputs and cluster them into candidate intents",
+    )
+    p_cluster.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
+    p_cluster.add_argument(
+        "--min-cluster-size", type=int, default=1,
+        help="clusters smaller than this are marked noise (default 1)",
+    )
+    p_cluster.add_argument(
+        "--threshold", type=float, default=0.5,
+        help="cosine cutoff to join a cluster (default 0.5)",
+    )
+    p_cluster.add_argument("--out", default=None, help="write to this file (default: in place)")
+
+    # -- coverage (Phase 2) ------------------------------------------------------------------
+    p_cov = sub.add_parser(
+        "coverage",
+        help="report relative coverage of the derived intent taxonomy",
+    )
+    p_cov.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
+    p_cov.add_argument("--include-noise", action="store_true", help="count the noise bucket too")
+
     # -- planned (later phases) --------------------------------------------------------------
     for name, phase in _PLANNED.items():
         sub.add_parser(name, help=f"[not yet implemented — {phase}]")
     return parser
+
+
+def _load_ws(path: str) -> Workspace | None:
+    try:
+        return Workspace.load(path)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"cannot load workspace {path!r}: {exc}", file=sys.stderr)
+        return None
+
+
+def _cmd_cluster(args: argparse.Namespace) -> int:
+    ws = _load_ws(args.workspace)
+    if ws is None:
+        return EXIT_INPUT_ERROR
+    if not ws.entries:
+        print("no entries to cluster; run `goldset ingest` first.", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+
+    ws.clustering = cluster_entries(
+        ws.entries, threshold=args.threshold, min_cluster_size=args.min_cluster_size
+    )
+    ws.save(args.out or args.workspace)
+
+    real = ws.clustering.non_noise
+    noise = [c for c in ws.clustering.clusters if c.noise]
+    print(f"clustered {len(ws.entries)} entries into {len(real)} intent(s)", end="")
+    print(f" (+{sum(c.size for c in noise)} noise)" if noise else "")
+    for c in sorted(real, key=lambda c: c.size, reverse=True):
+        exemplar = ws.entry_by_id(c.medoid_id)
+        preview = (exemplar.input[:60] + "...") if exemplar and len(exemplar.input) > 60 else (
+            exemplar.input if exemplar else ""
+        )
+        print(f"  [{c.size:>3}] {c.label:<32} e.g. {preview!r}")
+    return EXIT_OK
+
+
+def _cmd_coverage(args: argparse.Namespace) -> int:
+    ws = _load_ws(args.workspace)
+    if ws is None:
+        return EXIT_INPUT_ERROR
+    if ws.clustering is None:
+        print("no clustering found; run `goldset cluster` first.", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+
+    report = relative_coverage(ws, include_noise=args.include_noise)
+    print(f"{report.to_dict()['label']}")
+    print(
+        f"  {report.covered_nodes}/{report.total_nodes} intents covered "
+        f"({report.coverage_fraction:.0%})"
+    )
+    gaps = report.gaps
+    if gaps:
+        print(f"  {len(gaps)} gap(s) (largest first):")
+        for n in gaps[:10]:
+            print(f"    [{n.size:>3}] {n.label}  - 0 confirmed cases")
+    return EXIT_OK
 
 
 def _cmd_ingest(args: argparse.Namespace) -> int:
@@ -110,6 +190,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "ingest":
         return _cmd_ingest(args)
+    if args.command == "cluster":
+        return _cmd_cluster(args)
+    if args.command == "coverage":
+        return _cmd_coverage(args)
 
     if args.command in _PLANNED:
         print(

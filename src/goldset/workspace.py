@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .clustering import Clustering
 from .models import LogEntry
 from .suite import Suite
 
@@ -25,24 +26,35 @@ DEFAULT_WORKSPACE = "goldset_workspace.json"
 
 @dataclass
 class Workspace:
-    """The full curation state: redacted entries, the case suite, and provenance metadata."""
+    """The full curation state: redacted entries, the case suite, and provenance metadata.
+
+    ``clustering`` is populated by the ``cluster`` stage (Phase 2) and read by coverage / selection
+    / drift; it is ``None`` until clustering has run, which downstream stages treat as fail-closed.
+    """
 
     entries: list[LogEntry] = field(default_factory=list)
     suite: Suite = field(default_factory=Suite)
+    clustering: Clustering | None = None
     meta: dict[str, Any] = field(default_factory=dict)
+
+    def entry_by_id(self, entry_id: str) -> LogEntry | None:
+        return next((e for e in self.entries if e.id == entry_id), None)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "entries": [e.to_dict() for e in self.entries],
             "suite": self.suite.to_dict(),
+            "clustering": self.clustering.to_dict() if self.clustering else None,
             "meta": self.meta,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Workspace:
+        raw_clustering = data.get("clustering")
         return cls(
             entries=[LogEntry.from_dict(e) for e in (data.get("entries") or [])],
             suite=Suite.from_dict(data.get("suite") or {}),
+            clustering=Clustering.from_dict(raw_clustering) if raw_clustering else None,
             meta=data.get("meta") or {},
         )
 
