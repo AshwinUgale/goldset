@@ -153,6 +153,22 @@ All of goldset's assertion types (`icontains`, `not-icontains`, `equals`, `regex
 supported set, so the hand-off is lossless — the only thing you add is the prompt and provider, which
 are your system, not the dataset.
 
+## Validated on real data
+
+Beyond the keyless `demo` (a planted-defect known-answer suite), goldset is validated on the public,
+PII-safe [Bitext customer-support corpus](https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset)
+(27 intents / 11 categories). Its gold intents serve as both a clustering ground truth and an
+external taxonomy:
+
+| embedder | clusters (26 intents) | category purity | coverage vs gold taxonomy | held-out category flagged as drift |
+|---|---|---|---|---|
+| keyless hashing (core) | 94 | 0.83 | 93% | 48% |
+| sentence-transformers (`[embeddings]`) | 47 | **0.99** | 96% | 62% |
+
+Clusters respect the coarse intent structure (0.99 category purity with real embeddings), coverage
+against the 27-intent spec is 93–96%, and a held-out category is correctly surfaced as novel traffic.
+Reproduce with [`examples/validate_on_bitext.py`](examples/README.md#real-run-validation-validate_on_bitextpy).
+
 ## Library
 
 ```python
