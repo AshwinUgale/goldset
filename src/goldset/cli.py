@@ -15,13 +15,16 @@ Subcommands land phase by phase; unimplemented ones advertise their landing phas
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 
 from . import __version__
 from .clustering import cluster_entries
 from .coverage import relative_coverage
+from .export import NothingGoldenError, export_promptfoo_yaml
 from .ingest import IngestError, ingest_file
+from .labeling import run_labeling
 from .selection import select_candidates
 from .workspace import DEFAULT_WORKSPACE, Workspace
 
@@ -32,8 +35,6 @@ EXIT_INPUT_ERROR = 3
 
 # Subcommands not yet implemented, with the phase that will land each.
 _PLANNED: dict[str, str] = {
-    "label": "Phase 4 (human-in-the-loop labeling)",
-    "export": "Phase 4 (export gate + promptfoo)",
     "roles": "Phase 5 (dev/regression/holdout split)",
     "drift": "Phase 6 (drift detection)",
     "demo": "Phase 7 (keyless planted-defect demo)",
@@ -119,10 +120,85 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_sel.add_argument("--out", default=None, help="write to this file (default: in place)")
 
+    # -- label (Phase 4) ---------------------------------------------------------------------
+    p_label = sub.add_parser(
+        "label",
+        help="interactively confirm expected outcomes (REQUIRED before golden export)",
+    )
+    p_label.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
+    p_label.add_argument(
+        "--confirmed-by", default=None, help="reviewer name recorded on each confirmation"
+    )
+    p_label.add_argument("--out", default=None, help="write to this file (default: in place)")
+
+    # -- export (Phase 4) --------------------------------------------------------------------
+    p_export = sub.add_parser(
+        "export",
+        help="export the golden (confirmed) suite; blocks fabricating gold from candidates",
+    )
+    p_export.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
+    p_export.add_argument("--format", default="promptfoo", choices=["promptfoo"], help="target")
+    p_export.add_argument("--out", default=None, help="output file (default: stdout)")
+    p_export.add_argument(
+        "--include-candidates",
+        action="store_true",
+        help="also emit unconfirmed cases, marking the whole artifact CANDIDATE (not golden)",
+    )
+
     # -- planned (later phases) --------------------------------------------------------------
     for name, phase in _PLANNED.items():
-        sub.add_parser(name, help=f"[not yet implemented — {phase}]")
+        sub.add_parser(name, help=f"[not yet implemented - {phase}]")
     return parser
+
+
+def _cmd_label(args: argparse.Namespace) -> int:
+    ws = _load_ws(args.workspace)
+    if ws is None:
+        return EXIT_INPUT_ERROR
+    confirmed_by = (
+        args.confirmed_by or os.environ.get("USER") or os.environ.get("USERNAME") or "unknown"
+    )
+    try:
+        summary = run_labeling(ws, confirmed_by=confirmed_by)
+    except EOFError:
+        print("no input available for interactive labeling.", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    ws.save(args.out or args.workspace)
+    print(
+        f"\nlabeled: {summary.confirmed} confirmed, {summary.skipped} skipped, "
+        f"{summary.retired} retired"
+        + (" (quit early)" if summary.quit_early else "")
+    )
+    counts = ws.suite.counts()
+    print(f"suite now: {counts['golden']} golden / {counts['candidate']} candidate")
+    return EXIT_OK
+
+
+def _cmd_export(args: argparse.Namespace) -> int:
+    ws = _load_ws(args.workspace)
+    if ws is None:
+        return EXIT_INPUT_ERROR
+    try:
+        text = export_promptfoo_yaml(ws.suite, include_candidates=args.include_candidates)
+    except NothingGoldenError as exc:
+        print(f"export blocked: {exc}", file=sys.stderr)
+        return EXIT_BLOCKED
+
+    if args.out:
+        from pathlib import Path
+
+        Path(args.out).write_text(text, encoding="utf-8")
+        n_excluded = len(ws.suite.candidate_cases) if not args.include_candidates else 0
+        print(f"exported to {args.out}")
+        if n_excluded:
+            print(
+                f"  {n_excluded} candidate case(s) excluded - confirm them via `goldset label` "
+                f"to include.",
+                file=sys.stderr,
+            )
+    else:
+        print(text)
+    return EXIT_OK
 
 
 def _cmd_select(args: argparse.Namespace) -> int:
@@ -155,7 +231,7 @@ def _cmd_select(args: argparse.Namespace) -> int:
     print(f"  deduped {st['n_deduped']} near-duplicate(s); {st['n_borderline']} borderline pair(s)")
     if not st["signals_present"]:
         print(
-            "  NOTE: no outcome signals found in the logs — failure mining is frequency-only "
+            "  NOTE: no outcome signals found in the logs - failure mining is frequency-only "
             "(edge-case quality is capped; see limitations).",
             file=sys.stderr,
         )
@@ -264,10 +340,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_coverage(args)
     if args.command == "select":
         return _cmd_select(args)
+    if args.command == "label":
+        return _cmd_label(args)
+    if args.command == "export":
+        return _cmd_export(args)
 
     if args.command in _PLANNED:
         print(
-            f"`goldset {args.command}` is not implemented yet — arriving in "
+            f"`goldset {args.command}` is not implemented yet - arriving in "
             f"{_PLANNED[args.command]}.",
             file=sys.stderr,
         )

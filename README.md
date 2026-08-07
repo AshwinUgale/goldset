@@ -35,12 +35,23 @@ Under construction, phased build (one logical commit per phase). See
 for the milestone checklist and log.
 
 - **Phase 0 — scaffold + data model + candidate-vs-golden gate** ✅
-- Phase 1 — ingest (JSONL) + PII detect/redact before store
-- Phase 2 — embed + cluster by intent + relative coverage
-- Phase 3 — dedup + priority preservation + candidate selection
-- Phase 4 — human-in-the-loop labeling + export gate + promptfoo exporter *(MVP)*
+- **Phase 1 — ingest (JSONL) + PII detect/redact before store** ✅
+- **Phase 2 — embed + cluster by intent + relative coverage** ✅
+- **Phase 3 — dedup + priority preservation + candidate selection** ✅
+- **Phase 4 — human-in-the-loop labeling + export gate + promptfoo exporter** ✅ **(spec MVP reached)**
 - Phases 5–7 — dev/regression/holdout split, drift + failure mining + external taxonomy,
   validation suite + HTML report + demo + CI *(Full)*
+
+## The pipeline (working today)
+
+```bash
+goldset ingest ./logs.jsonl --out ws.json      # read + redact PII before anything is stored
+goldset cluster --workspace ws.json            # embed + cluster inputs into candidate intents
+goldset coverage --workspace ws.json           # relative coverage of the derived taxonomy
+goldset select --workspace ws.json             # medoid + boundary + MMR + preserved, deduped
+goldset label --workspace ws.json              # REQUIRED: confirm each expected outcome
+goldset export --workspace ws.json --out suite.yaml   # golden promptfoo suite (blocked until confirmed)
+```
 
 ## Install (dev)
 
