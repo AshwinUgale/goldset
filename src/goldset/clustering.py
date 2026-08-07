@@ -1,4 +1,4 @@
-"""Cluster inputs by intent (spec §III.5 Embed + cluster).
+"""Cluster inputs by intent.
 
 Groups the ingested inputs into intent clusters so candidate selection, coverage, and drift have a
 taxonomy to work against. The core is a **deterministic greedy leader** clusterer (dependency-free):
@@ -8,11 +8,11 @@ sklearn, and — because the order and tie-breaks are fixed — the same inputs 
 clusters. HDBSCAN (the ``[cluster]`` extra) is the density-based upgrade for real corpora; this
 module exposes a slot for it but does not depend on it.
 
-Each cluster gets a **candidate intent label** (spec §III.5: "summarize each cluster into a
-candidate intent label") — here the salient shared tokens of its members, with the medoid input as
-a human-readable exemplar. Labels are *candidates* for a human to rename, never asserted as the
+Each cluster gets a **candidate intent label** — here the salient shared tokens of its members,
+with the medoid input as a human-readable exemplar. Labels are *candidates* for a human to rename,
+never asserted as the
 true intent. ``min_cluster_size`` marks small clusters as ``noise`` (like HDBSCAN); priority
-preservation (Phase 3) is what rescues a small-but-important cluster from being discarded.
+preservation is what rescues a small-but-important cluster from being discarded.
 """
 
 from __future__ import annotations

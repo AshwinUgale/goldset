@@ -1,6 +1,6 @@
 """goldset — turn production traffic into a versioned, coverage-tracked regression suite.
 
-The one load-bearing idea (spec §III.6, deep-design Tool 3 Trap 1): **you cannot bootstrap
+The one load-bearing idea: **you cannot bootstrap
 gold from ungraded logs.** A logged model output may be wrong; auto-accepting it as "expected"
 enshrines the model's own mistakes as ground truth. So goldset *accelerates* a human/oracle
 setting each expected outcome — it never manufactures it. It is a **curation accelerator, not a

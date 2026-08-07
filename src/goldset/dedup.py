@@ -1,9 +1,9 @@
-"""Deduplication by embedding similarity (spec §III.5 Dedup, deep-design Tool 3 Trap 3).
+"""Deduplication by embedding similarity.
 
 Merging near-duplicate inputs keeps the suite lean, but the threshold is an **equivalence
 judgment**, not a fact: set it too high and genuinely distinct cases stay separate (bloat), too low
 and distinct-but-similar cases are wrongly merged (a lost test). There is no universal value. So the
-tool does three honest things (Trap 3): (1) the threshold is **exposed** with a sane default; (2)
+tool does three honest things: (1) the threshold is **exposed** with a sane default; (2)
 pairs merge only at or above it; (3) pairs in a **review band** just below it are **surfaced as
 borderline for a human**, never silently merged or silently dropped.
 

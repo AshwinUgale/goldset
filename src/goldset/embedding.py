@@ -1,4 +1,4 @@
-"""Embedding inputs for clustering and dedup (spec §III.5 Embed + cluster).
+"""Embedding inputs for clustering and dedup.
 
 Clustering and deduplication need a vector per input. The core ships a **deterministic,
 dependency-free** embedder (:class:`HashingEmbedder`) so the whole cluster → dedup → coverage path

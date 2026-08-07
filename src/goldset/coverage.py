@@ -1,10 +1,10 @@
-"""Coverage over the intent taxonomy (spec §III.5 coverage model, §III.8 gate 2).
+"""Coverage over the intent taxonomy.
 
 Coverage = the fraction of taxonomy nodes with at least one **confirmed** golden case. The trap
-(deep-design Tool 3 Trap 2) is that when the taxonomy is *derived from the traffic itself* — the
+ is that when the taxonomy is *derived from the traffic itself* — the
 clusters — coverage is **relative**: it can only ever measure representation of intents that already
 appeared, never behaviours users have not yet tried. So a report built from clusters is labeled
-``relative`` and says so on its face; supplying an external taxonomy (Phase 6) is what turns this
+``relative`` and says so on its face; supplying an external taxonomy is what turns this
 into absolute coverage-vs-spec.
 
 A node counts as *covered* when some confirmed golden case belongs to it. A case belongs to a
@@ -132,7 +132,7 @@ def absolute_coverage(
     *,
     threshold: float = 0.4,
 ) -> CoverageReport:
-    """Coverage of an **external** taxonomy (spec §III.8 gate 2) — the absolute, non-relative view.
+    """Coverage of an **external** taxonomy — the absolute, non-relative view.
 
     Each confirmed golden case is matched to the taxonomy node it is most similar to (by embedding
     cosine); a node is covered when at least one confirmed case matches it at or above the

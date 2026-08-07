@@ -1,7 +1,6 @@
-"""Suite versioning policy (spec §III.7).
+"""Suite versioning policy.
 
-A golden set is a living artifact; consumers need to know what a version change *means*. The policy
-(spec §III.7):
+A golden set is a living artifact; consumers need to know what a version change *means*. The policy:
 
 - **Patch** — metadata correction; a typo fix that does not change expected behaviour; added
   provenance.
@@ -56,7 +55,7 @@ def classify_bump(
     assertions_strengthened: bool = False,
     taxonomy_nodes_added: bool = False,
 ) -> BumpKind:
-    """Classify the smallest correct bump for a described change (spec §III.7)."""
+    """Classify the smallest correct bump for a described change."""
     if expected_outcome_changed or cases_removed or taxonomy_meaning_changed:
         return "major"
     if cases_added or assertions_strengthened or taxonomy_nodes_added:

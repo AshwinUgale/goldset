@@ -1,4 +1,4 @@
-"""Self-contained HTML report (spec §III.11 Full).
+"""Self-contained HTML report.
 
 Renders a single theme-aware HTML page — inline CSS, no scripts, no external resources, every
 dynamic value HTML-escaped — so it can be opened offline or attached to a PR. It shows the

@@ -1,8 +1,8 @@
-"""Log ingestion (spec §III.5 Ingest).
+"""Log ingestion.
 
 Reads a JSONL (or JSON-array) file of production records into the canonical :class:`LogEntry`
-shape, then runs the PII redaction pass so that **nothing is stored or displayed before redaction**
-(deep-design Trap 5). The reader is faithful, not clever: it maps a small set of common field
+shape, then runs the PII redaction pass so that **nothing is stored or displayed before
+redaction**. The reader is faithful, not clever: it maps a small set of common field
 aliases onto ``input`` / ``output`` / ``timestamp`` / ``signals`` / ``meta`` and otherwise carries
 values through untouched. A record with no recognizable input is a hard input error, not a silent
 skip — the caller decides (the CLI reports the offending line).
@@ -46,7 +46,7 @@ def _read_records(path: str | Path) -> Iterator[tuple[int, dict[str, Any]]]:
     """Yield ``(line_number, record)`` from a ``.jsonl`` file or a ``.json`` array/object.
 
     Blank lines in JSONL are skipped. A JSON file may hold a single array or a single object; a
-    malformed line/document raises :class:`IngestError` naming the location (fail closed, §III.8).
+    malformed line/document raises :class:`IngestError` naming the location (fail closed).
     """
     p = Path(path)
     if not p.exists():
@@ -140,7 +140,7 @@ def ingest_file(
     """Read ``path`` into a :class:`Workspace`, redacting PII before anything is retained.
 
     With ``redact=False`` the entries are stored verbatim and ``meta`` flags the workspace as
-    **unredacted** so the caller can warn loudly — the default is always to redact (Trap 5).
+    **unredacted** so the caller can warn loudly — the default is always to redact.
     """
     redactor = redactor or Redactor()
     entries: list[LogEntry] = []

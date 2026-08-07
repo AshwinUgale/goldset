@@ -1,4 +1,4 @@
-"""External intent taxonomy (spec §III.5 coverage, §III.8 gate 2).
+"""External intent taxonomy.
 
 Relative coverage (over derived clusters) can only measure intents that already appeared in traffic;
 an **external** taxonomy — a spec of the intents the system is *supposed* to handle — converts that

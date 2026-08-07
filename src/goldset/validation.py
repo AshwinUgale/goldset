@@ -1,9 +1,9 @@
-"""Constructed known-answer validation (spec §III.10, cross-tool principle 4).
+"""Constructed known-answer validation.
 
 A diagnostic that claims to find problems must be shown to find them. This module builds a synthetic
 log with **planted** structure and asserts the real tool functions recover each planted fact:
 
-- planted **duplicates** merge, and planted **distinct** pairs do **not** (dedup, §III.10);
+- planted **duplicates** merge, and planted **distinct** pairs do **not** (dedup);
 - a marked **rare/high-value** case survives frequency filtering (priority preservation);
 - **signal-bearing** entries surface in the failure-mining backlog;
 - **coverage** reports a planted intent with no confirmed case as a gap;

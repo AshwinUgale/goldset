@@ -1,10 +1,10 @@
-"""Dev / regression / holdout split with enforced discipline (spec §III.5, §III.8 gate 4).
+"""Dev / regression / holdout split with enforced discipline.
 
 Golden cases flow into three roles: **development** (freely iterated on), **regression** (stable
-checks), and **holdout** (rarely inspected, for honest evaluation). The leakage trap (spec §III.6):
+checks), and **holdout** (rarely inspected, for honest evaluation). The leakage trap:
 if a team inspects holdout failures, tunes against them, and keeps reporting on the same set, the
 holdout quietly degrades into a development set and every number it produces is inflated. The tool
-can't enforce discipline outside itself, but inside it it does four things (spec §III.5): assign
+can't enforce discipline outside itself, but inside it it does four things: assign
 roles, **lock** role changes, **control + record** holdout access, and **warn** when the holdout may
 be compromised.
 
@@ -71,7 +71,7 @@ def assign_roles(
 
     A case with unit-hash ``h``: ``h < holdout_frac`` → holdout; ``< holdout_frac +
     regression_frac`` → regression; else development. Idempotent. Refuses to re-assign when a prior
-    assignment is **locked** unless ``force`` (spec §III.5 role-change locking).
+    assignment is **locked** unless ``force``.
     """
     if not 0.0 <= holdout_frac <= 1.0 or not 0.0 <= regression_frac <= 1.0:
         raise ValueError("holdout_frac and regression_frac must be in [0, 1]")
@@ -118,7 +118,7 @@ def lock_roles(workspace: Workspace) -> None:
 def set_case_role(
     workspace: Workspace, case_id: str, role: SetRole, *, force: bool = False
 ) -> None:
-    """Move a single case to ``role``, honoring the lock (spec §III.5 role-change locking)."""
+    """Move a single case to ``role``, honoring the lock."""
     meta_roles = workspace.meta.get("roles")
     if meta_roles and meta_roles.get("locked") and not force:
         raise RoleLockError(
@@ -158,10 +158,9 @@ def inspect_holdout(
 ) -> tuple[list[str], HoldoutInspection]:
     """Record a holdout inspection and return the holdout case ids + a compromise verdict.
 
-    Every access is counted and timestamped (spec §III.5: "records inspections, and warns when the
-    holdout may be compromised"). Once the count exceeds ``limit`` the holdout is flagged
-    ``compromised`` — the honesty of any evaluation on it is no longer guaranteed (spec §III.8
-    gate 4). The tool cannot prevent inspection, only disclose it.
+    Every access is counted and timestamped. Once the count exceeds ``limit`` the holdout is flagged
+    ``compromised`` — the honesty of any evaluation on it is no longer guaranteed. The tool cannot
+    prevent inspection, only disclose it.
     """
     state = workspace.meta.setdefault(
         "holdout", {"inspections": 0, "limit": limit, "log": []}

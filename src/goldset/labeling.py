@@ -1,4 +1,4 @@
-"""Human-in-the-loop labeling (spec §III.5 Human confirmation, §III.6, deep-design Trap 1).
+"""Human-in-the-loop labeling.
 
 This is the non-negotiable step: **nothing becomes golden without a human (or a genuinely trusted
 oracle) confirming its expected outcome.** The labeler shows each candidate's input with the logged
@@ -10,8 +10,7 @@ exists to prevent.
 The interaction is factored so it is testable and reusable: :func:`apply_decision` is a pure state
 transition on a case, and :func:`run_labeling` drives it through injectable ``input_fn`` /
 ``output_fn`` so the same loop backs the CLI REPL and the tests. Confirmation stamps ``trust_tier``,
-``confirmed_by``, ``confirmed_at``, and ``last_reviewed_at`` so every golden case is auditable
-(spec §III.7 per-case metadata).
+``confirmed_by``, ``confirmed_at``, and ``last_reviewed_at`` so every golden case is auditable.
 """
 
 from __future__ import annotations

@@ -1,13 +1,13 @@
-"""Core data model (spec §III.2, §III.6, §III.7).
+"""Core data model.
 
 Three objects carry the whole tool:
 
 - :class:`LogEntry` — one raw production record: an input, the model's *past* output, metadata,
   a timestamp, and outcome ``signals``. The past output is a **suggestion, never gold** — the
-  distinction the entire tool is built to protect (spec §III.6 / deep-design Trap 1).
+  distinction the entire tool is built to protect.
 - :class:`Assertion` — the default contract shape for a golden case. For generative systems an
   exact reference output is usually the wrong contract, so a case is normally a *set of
-  assertions* over the output/behaviour (spec §III.6); exact-output matching is reserved for
+  assertions* over the output/behaviour; exact-output matching is reserved for
   deterministic tasks.
 - :class:`GoldenCase` — an input plus a **confirmed** expected outcome (assertions and/or an
   exact output) plus :class:`CaseMetadata`. A case is only ``is_golden`` once a human/oracle has
@@ -45,12 +45,12 @@ def stable_id(*parts: Any, prefix: str = "", length: int = 12) -> str:
 
 
 class TrustTier(str, Enum):
-    """How the expected outcome of a case was established (spec §0 principle 4, §III.7).
+    """How the expected outcome of a case was established.
 
     The tool never asserts ground truth it did not get from a human/oracle:
 
     - ``UNCONFIRMED`` : mined from a log; the expected outcome is only the model's *past* output,
-      shown as a suggestion. **Not golden** — cannot be exported as golden (fail-closed, §III.8).
+      shown as a suggestion. **Not golden** — cannot be exported as golden (fail-closed).
     - ``HUMAN_CONFIRMED`` : a person reviewed the candidate and confirmed/edited the outcome.
     - ``ORACLE_CONFIRMED`` : a genuinely trusted programmatic grader set the outcome.
     """
@@ -74,11 +74,11 @@ class TrustTier(str, Enum):
 
 
 class SetRole(str, Enum):
-    """Which evaluation slice a case belongs to (spec §III.5 set-role, §III.7).
+    """Which evaluation slice a case belongs to.
 
     Cases flow ``CANDIDATE_POOL`` → ``DEVELOPMENT`` (freely iterated on) → ``REGRESSION`` (stable
     checks) → ``HOLDOUT`` (rarely inspected, for honest evaluation). Role changes are *locked* and
-    holdout access is tracked in a later phase (§III.5); here the vocabulary and default are set.
+    holdout access is tracked in a later phase; here the vocabulary and default are set.
     """
 
     CANDIDATE_POOL = "candidate_pool"
@@ -103,7 +103,7 @@ class SetRole(str, Enum):
 
 @dataclass
 class LogEntry:
-    """One production record to be curated (spec §III.2, §III.5 Ingest).
+    """One production record to be curated.
 
     - ``input`` : what the user/system sent (the case input).
     - ``output`` : the model's *past* response. A **suggestion only** — never treated as correct
@@ -112,9 +112,9 @@ class LogEntry:
     - ``timestamp`` : epoch seconds, if known (used for drift windows later).
     - ``signals`` : outcome signals used for priority preservation / failure mining — e.g.
       ``{"thumbs_down": true, "escalated": true, "tool_error": true, "cost_usd": 0.9}``. Absent
-      signals cap edge-case mining to frequency only (spec §III.6, disclosed).
+      signals cap edge-case mining to frequency only.
     - ``redacted`` : whether the PII pass has run on this entry (set by the ingest phase). Nothing
-      is stored/displayed before redaction (deep-design Trap 5).
+      is stored/displayed before redaction.
     """
 
     id: str
@@ -176,12 +176,12 @@ class LogEntry:
 
 
 # --------------------------------------------------------------------------------------------
-# Assertion-based case contract (the default; spec §III.6)
+# Assertion-based case contract (the default)
 # --------------------------------------------------------------------------------------------
 
 
 class AssertionKind(str, Enum):
-    """The kinds of assertion a case can carry (spec §III.6 example).
+    """The kinds of assertion a case can carry.
 
     These describe the *contract* the system's output must satisfy; goldset stores them, and an
     eval runner (promptfoo/deepeval, via the exporter) checks them. A tiny built-in evaluator is
@@ -206,7 +206,7 @@ class AssertionKind(str, Enum):
 
 @dataclass
 class Assertion:
-    """One checkable expectation over a case's output/behaviour (spec §III.6).
+    """One checkable expectation over a case's output/behaviour.
 
     ``spec`` holds the kind-specific payload — a string for ``must_mention`` / ``regex`` /
     ``equals``, a mapping for ``tool_called`` (``{"name": ...}``) or ``final_state``
@@ -240,7 +240,7 @@ class Assertion:
 
 @dataclass
 class CaseMetadata:
-    """Per-case provenance and lifecycle metadata (spec §III.7).
+    """Per-case provenance and lifecycle metadata.
 
     Every field answers "how much do I trust this case and where did it come from":
     ``confirmed_by`` / ``confirmed_at`` record the human/oracle confirmation; ``source_trace`` ties
@@ -286,7 +286,7 @@ class CaseMetadata:
 
 @dataclass
 class GoldenCase:
-    """An input plus a (to-be-)confirmed expected outcome (spec §III.2, §III.7).
+    """An input plus a (to-be-)confirmed expected outcome.
 
     A case carries a **contract**: a list of :class:`Assertion` (the default) and/or an
     ``expected_output`` for deterministic exact-match tasks. ``suggested_output`` preserves the
@@ -295,7 +295,7 @@ class GoldenCase:
 
     ``is_golden`` — the spine predicate — is True only when the case has been confirmed
     (``metadata.trust_tier.is_confirmed``) **and** carries a non-empty contract. An unconfirmed
-    case is a *candidate*, never golden (spec §III.6 / §III.8 fail-closed gate).
+    case is a *candidate*, never golden.
     """
 
     id: str

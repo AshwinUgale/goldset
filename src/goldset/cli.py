@@ -1,15 +1,13 @@
-"""Command-line entry point (spec §III.9).
+"""Command-line entry point.
 
 The CI-friendly exit-code contract is stable from day one so downstream automation can rely on it:
 
 - ``0`` — success.
 - ``1`` — a fail-closed *gate* tripped (e.g. holdout inspection over threshold) — not an error,
   a deliberate refusal to emit something untrustworthy.
-- ``2`` — an export-as-golden was **blocked** because the suite is not fully confirmed
-  (spec §III.8 gate 1). Distinct from a gate warning: the user asked for gold and there is none.
+- ``2`` — an export-as-golden was **blocked** because the suite is not fully confirmed. Distinct
+  from a gate warning: the user asked for gold and there is none.
 - ``3`` — input error (bad path, malformed JSON, unknown option).
-
-Subcommands land phase by phase; unimplemented ones advertise their landing phase.
 """
 
 from __future__ import annotations
@@ -56,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"goldset {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
-    # -- ingest (Phase 1) --------------------------------------------------------------------
+    # -- ingest --------------------------------------------------------------------
     p_ingest = sub.add_parser(
         "ingest",
         help="read a JSONL/JSON log into a workspace, redacting PII before anything is stored",
@@ -73,7 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="DANGEROUS: skip PII redaction; entries are stored verbatim (warns loudly)",
     )
 
-    # -- cluster (Phase 2) -------------------------------------------------------------------
+    # -- cluster -------------------------------------------------------------------
     p_cluster = sub.add_parser(
         "cluster",
         help="embed inputs and cluster them into candidate intents",
@@ -89,7 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_cluster.add_argument("--out", default=None, help="write to this file (default: in place)")
 
-    # -- coverage (Phase 2) ------------------------------------------------------------------
+    # -- coverage ------------------------------------------------------------------
     p_cov = sub.add_parser(
         "coverage",
         help="report relative coverage of the derived intent taxonomy",
@@ -101,7 +99,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="external taxonomy YAML -> ABSOLUTE coverage vs spec (else relative)",
     )
 
-    # -- select (Phase 3) --------------------------------------------------------------------
+    # -- select --------------------------------------------------------------------
     p_sel = sub.add_parser(
         "select",
         help="build the candidate case pool (medoid + boundary + MMR + preserved), deduped",
@@ -128,7 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_sel.add_argument("--out", default=None, help="write to this file (default: in place)")
 
-    # -- label (Phase 4) ---------------------------------------------------------------------
+    # -- label ---------------------------------------------------------------------
     p_label = sub.add_parser(
         "label",
         help="interactively confirm expected outcomes (REQUIRED before golden export)",
@@ -139,7 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_label.add_argument("--out", default=None, help="write to this file (default: in place)")
 
-    # -- export (Phase 4) --------------------------------------------------------------------
+    # -- export --------------------------------------------------------------------
     p_export = sub.add_parser(
         "export",
         help="export the golden (confirmed) suite; blocks fabricating gold from candidates",
@@ -153,7 +151,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="also emit unconfirmed cases, marking the whole artifact CANDIDATE (not golden)",
     )
 
-    # -- roles (Phase 5) ---------------------------------------------------------------------
+    # -- roles ---------------------------------------------------------------------
     p_roles = sub.add_parser(
         "roles",
         help="assign/lock dev/regression/holdout roles; track holdout inspections",
@@ -169,14 +167,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_roles.add_argument("--out", default=None, help="write to this file (default: in place)")
 
-    # -- version (Phase 5) -------------------------------------------------------------------
+    # -- version -------------------------------------------------------------------
     p_ver = sub.add_parser("version", help="show or bump the suite version (patch/minor/major)")
     p_ver.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
     p_ver.add_argument("--bump", choices=["patch", "minor", "major"], default=None)
     p_ver.add_argument("--reason", default="", help="reason recorded in the version history")
     p_ver.add_argument("--out", default=None, help="write to this file (default: in place)")
 
-    # -- drift (Phase 6) ---------------------------------------------------------------------
+    # -- drift ---------------------------------------------------------------------
     p_drift = sub.add_parser(
         "drift",
         help="detect new traffic whose intent is unrepresented in the current clusters",
@@ -188,7 +186,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_drift.add_argument("--no-redact", action="store_true", help="skip PII redaction (dangerous)")
 
-    # -- mine (Phase 6) ----------------------------------------------------------------------
+    # -- mine ----------------------------------------------------------------------
     p_mine = sub.add_parser(
         "mine",
         help="failure-mining backlog: signal-bearing entries not yet confirmed",
@@ -198,7 +196,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--cost-threshold", type=float, default=None, help="high-cost signal cutoff"
     )
 
-    # -- demo (Phase 7) ----------------------------------------------------------------------
+    # -- demo ----------------------------------------------------------------------
     p_demo = sub.add_parser(
         "demo",
         help="run the keyless planted-defect validation suite (self-checks; no inputs)",

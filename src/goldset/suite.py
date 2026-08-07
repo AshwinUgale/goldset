@@ -1,13 +1,12 @@
-"""The suite container and the candidate-vs-golden gate (spec §III.6, §III.8).
+"""The suite container and the candidate-vs-golden gate.
 
 This module encodes the single non-negotiable rule of the tool: **nothing is exported as golden
-until its expected outcome is confirmed** (spec §III.8, gate 1 — "No human/oracle confirmation →
-candidate suite, not golden; block export-as-golden"). A :class:`Suite` holds cases; asking it for
+until its expected outcome is confirmed**. A :class:`Suite` holds cases; asking it for
 a *golden* export when any case is still unconfirmed raises :class:`NotGoldenError` rather than
 quietly shipping the model's own past outputs as ground truth.
 
 The container also owns the honest accounting a curator needs: how many cases are confirmed vs
-candidate, and the per-``set_role`` counts the dev/regression/holdout split (enforced later, §III.5)
+candidate, and the per-``set_role`` counts the dev/regression/holdout split (enforced later)
 will build on. Persistence is plain JSON — a versioned store arrives in a later phase; here the
 contract is the gate, not the storage format.
 """
@@ -88,7 +87,7 @@ class Suite:
         return bool(self.cases) and all(c.is_golden for c in self.cases)
 
     def require_golden(self) -> list[GoldenCase]:
-        """Return the cases for a golden export, or fail closed (spec §III.8 gate 1).
+        """Return the cases for a golden export, or fail closed.
 
         Raises :class:`NotGoldenError` listing every case that is still a candidate. This is the
         one place the "candidate suite, not golden" rule is enforced; exporters call it rather

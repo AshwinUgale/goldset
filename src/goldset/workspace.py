@@ -1,4 +1,4 @@
-"""The workspace: the on-disk state the pipeline accumulates (spec §III.4 pipeline).
+"""The workspace: the on-disk state the pipeline accumulates.
 
 Each stage of the pipeline (ingest → cluster → select → label → roles → export) reads and writes a
 single :class:`Workspace` — the redacted :class:`LogEntry` corpus, the :class:`Suite` of cases
@@ -6,8 +6,8 @@ being curated, and a ``meta`` provenance block (when it was ingested, from where
 redaction summary). This keeps the CLI subcommands stateless: each loads the workspace, does its
 job, and saves it back.
 
-Persistence is plain JSON here. The *versioned* store (patch/minor/major, §III.7) is layered on in
-Phase 5; this container is what it will version.
+Persistence is plain JSON here; the patch/minor/major version and its history live in the ``meta``
+block (see :mod:`goldset.versioning`).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ DEFAULT_WORKSPACE = "goldset_workspace.json"
 class Workspace:
     """The full curation state: redacted entries, the case suite, and provenance metadata.
 
-    ``clustering`` is populated by the ``cluster`` stage (Phase 2) and read by coverage / selection
+    ``clustering`` is populated by the ``cluster`` stage and read by coverage / selection
     / drift; it is ``None`` until clustering has run, which downstream stages treat as fail-closed.
     """
 

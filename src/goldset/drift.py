@@ -1,4 +1,4 @@
-"""Drift detection on new traffic (spec §III.5 Drift detector, §III.2 drift).
+"""Drift detection on new traffic.
 
 Once a suite exists, the question is whether *new* traffic still looks like the traffic it was built
 from. Drift = new inputs whose intent is unrepresented in the current clusters. The detector embeds

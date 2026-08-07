@@ -1,15 +1,15 @@
-"""Candidate selection (spec §III.5 Candidate selection).
+"""Candidate selection.
 
 Turns the clustered corpus into a small, diverse pool of **candidate** cases for a human to confirm.
 Per cluster it takes the medoid (the representative case), the boundary case (the most atypical
 member — where the intent shades into another), and MMR-diversified fill so the pool is not three
 paraphrases of the same query. Across the whole corpus it unions in every **priority-preserved**
-entry (signal-mined failures and rare intents, §III.5 / Trap 4) so critical one-offs are never lost.
-Finally it **dedupes** the pool (§III.5 / Trap 3) so near-identical picks collapse to one, with
+entry (signal-mined failures and rare intents) so critical one-offs are never lost.
+Finally it **dedupes** the pool so near-identical picks collapse to one, with
 borderline pairs surfaced for review.
 
 Everything produced here is an *unconfirmed* :class:`GoldenCase` — a candidate, never golden. The
-logged output rides along as ``suggested_output`` only; the human confirmation step (Phase 4) is
+logged output rides along as ``suggested_output`` only; the human confirmation step is
 what can make any of it golden.
 """
 

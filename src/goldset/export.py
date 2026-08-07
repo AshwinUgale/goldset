@@ -1,7 +1,7 @@
-"""Export a suite to an eval runner (spec §III.9 export, §III.8 gate 1).
+"""Export a suite to an eval runner.
 
-The export path is where the candidate-vs-golden gate is enforced at the boundary (deep-design
-Trap 1): a **golden** artifact may contain only *confirmed* cases. The default export emits the
+The export path is where the candidate-vs-golden gate is enforced at the boundary: a **golden**
+artifact may contain only *confirmed* cases. The default export emits the
 golden subset and refuses to fabricate gold — if nothing is confirmed it fails closed
 (:class:`NothingGoldenError`). Unconfirmed candidates can still be exported, but only as an
 explicitly labeled **candidate** artifact (``include_candidates=True``), never silently mixed into a

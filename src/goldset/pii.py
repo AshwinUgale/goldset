@@ -1,4 +1,4 @@
-"""PII detection + redaction (spec §III.5 Ingest, deep-design Tool 3 Trap 5).
+"""PII detection + redaction.
 
 Real traffic contains PII; a tool that ingests logs must scrub it **before** anything is stored or
 displayed, or it is a liability. This module is the built-in, dependency-free redactor: a set of

@@ -1,4 +1,4 @@
-"""Priority preservation (spec §III.5 Priority preservation, deep-design Tool 3 Trap 4).
+"""Priority preservation.
 
 A good golden set over-weights **failures and edge cases**, not just frequent happy-path queries.
 So *before* any frequency-based selection or min-cluster-size filtering, entries that carry a
@@ -6,7 +6,7 @@ high-value signal are **force-preserved** — negative feedback, escalations, to
 incidents, high-cost failures, and rare/novel intents. Without this, a one-off but critical case
 (the escalation, the safety miss) is discarded as noise.
 
-The honest dependency (Trap 4): mining failures needs failure **signals** in the logs. If the logs
+The honest dependency: mining failures needs failure **signals** in the logs. If the logs
 are bare prompt/response with no outcome signal, only *frequency* mining is possible — and the tool
 says so rather than pretending it found the hard cases. :func:`signals_present` reports whether any
 usable signal exists at all, so the caller can disclose the degraded mode.
@@ -156,7 +156,7 @@ class MiningReport:
 def mine_failures(workspace: Workspace, *, cost_threshold: float | None = None) -> MiningReport:
     """Surface the signal-bearing entries and flag those **not yet** covered by a confirmed case.
 
-    Failure mining (spec §III.5) is only as good as the logs' outcome signals (Trap 4); when none
+    Failure mining is only as good as the logs' outcome signals; when none
     are present the report says so and the backlog is empty. An entry counts as covered when a
     confirmed golden case was sourced from it.
     """
