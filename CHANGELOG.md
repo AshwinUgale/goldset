@@ -14,7 +14,10 @@ All notable changes to this project are documented here. The format follows
   deterministic, word-boundary-aware checker that fails closed on a missing answer. goldset builds,
   versions, and checks scenarios; an external runner executes them. A **scenario builder** constructs
   plant-then-probe scenarios for each fault class (so the expected outcome is trustworthy by
-  construction), plus a `coverage` report over the four-class taxonomy. Export + CLI to follow.
+  construction), plus a `coverage` report over the four-class taxonomy. A runner-agnostic export /
+  load format (`export_scenarios` / `load_scenarios` / `transcript_template`), a `goldset scenarios
+  build|check` CLI (exit 2 when a memory check fails), and a memory section in `goldset demo` (its
+  self-check now covers the four fault classes, 10/10).
 - Ingestion of JSONL / JSON logs with common field aliases, and a dependency-free PII
   detect-and-redact pass that runs before anything is stored (email, phone, SSN, Luhn-validated
   credit card, IPv4, API-key/bearer-token shapes), with an `extra_finder` hook for NER.

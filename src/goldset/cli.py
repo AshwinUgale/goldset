@@ -16,6 +16,7 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from . import __version__
 from .clustering import cluster_entries
@@ -28,9 +29,13 @@ from .models import SetRole
 from .priority import mine_failures
 from .report import render_html, write_html
 from .roles import RoleLockError, assign_roles, inspect_holdout, lock_roles
+from .scenarios import coverage
+from .scenarios.check import check_suite
+from .scenarios.export import export_scenarios_yaml, load_scenarios
+from .scenarios.validation import run_memory_validation, starter_scenarios
 from .selection import select_candidates
 from .taxonomy import load_taxonomy
-from .validation import all_passed, run_validation
+from .validation import run_validation
 from .versioning import apply_bump, get_version
 from .workspace import DEFAULT_WORKSPACE, Workspace
 
@@ -200,17 +205,37 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_demo.add_argument("--html", default=None, help="also write a self-contained HTML report here")
 
+    # -- scenarios (experimental memory module) ------------------------------------
+    p_scen = sub.add_parser(
+        "scenarios",
+        help="build/check stateful memory scenarios (experimental)",
+    )
+    scen_sub = p_scen.add_subparsers(dest="scenarios_command", metavar="<subcommand>")
+    p_sb = scen_sub.add_parser("build", help="write a starter scenario suite (all four classes)")
+    p_sb.add_argument("--out", default="scenarios.yaml", help="output bundle (.yaml/.json)")
+    p_sc = scen_sub.add_parser("check", help="check a runner transcript against a scenario suite")
+    p_sc.add_argument("scenarios", help="scenario bundle (.yaml/.json)")
+    p_sc.add_argument(
+        "--transcript", required=True,
+        help="a {scenario_id: {step: answer}} file (.json/.yaml) produced by your runner",
+    )
+
     return parser
 
 
 def _cmd_demo(args: argparse.Namespace) -> int:
     results = run_validation()
+    memory = run_memory_validation()
     print("goldset validation (planted-defect known-answer suite):")
     for r in results:
         print(f"  [{'PASS' if r.passed else 'FAIL'}] {r.name} - {r.detail}")
-    ok = all_passed(results)
+    print("memory module (stateful scenarios):")
+    for r in memory:
+        print(f"  [{'PASS' if r.passed else 'FAIL'}] {r.name} - {r.detail}")
+    combined = results + memory
+    ok = all(r.passed for r in combined)
     print(f"\n{'all checks passed' if ok else 'SOME CHECKS FAILED'} "
-          f"({sum(r.passed for r in results)}/{len(results)})")
+          f"({sum(r.passed for r in combined)}/{len(combined)})")
     if args.html:
         write_html(args.html)
         print(f"wrote HTML report to {args.html}")
@@ -218,6 +243,54 @@ def _cmd_demo(args: argparse.Namespace) -> int:
         # ensure the renderer stays exercised even without --html
         render_html()
     return EXIT_OK if ok else EXIT_GATE
+
+
+def _cmd_scenarios(args: argparse.Namespace) -> int:
+    if args.scenarios_command == "build":
+        scenarios = starter_scenarios()
+        Path(args.out).write_text(export_scenarios_yaml(scenarios), encoding="utf-8")
+        cov = coverage(scenarios)
+        print(f"wrote {len(scenarios)} scenario(s) to {args.out}; "
+              f"fault classes covered {cov['classes_covered']}/{cov['classes_total']}")
+        print("  replay each turn's input against your system, record probe-step answers into a "
+              "transcript, then `goldset scenarios check`.")
+        return EXIT_OK
+
+    if args.scenarios_command == "check":
+        try:
+            scenarios = load_scenarios(args.scenarios)
+            transcripts = _load_transcripts(args.transcript)
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"scenarios check input error: {exc}", file=sys.stderr)
+            return EXIT_INPUT_ERROR
+        results = check_suite(scenarios, transcripts)
+        n_pass = sum(r.passed for r in results)
+        for r in results:
+            status = "PASS" if r.passed else ("UNRESOLVED" if r.unresolved else "FAIL")
+            print(f"  [{status}] {r.scenario_id} ({r.fault_class})")
+            for a in r.failed:
+                print(f"      - {a.detail}")
+        print(f"\n{n_pass}/{len(results)} scenario(s) passed")
+        return EXIT_OK if n_pass == len(results) and results else EXIT_BLOCKED
+
+    print("usage: goldset scenarios {build|check} ...", file=sys.stderr)
+    return EXIT_INPUT_ERROR
+
+
+def _load_transcripts(path: str) -> dict[str, dict[int, str]]:
+    """Load a {scenario_id: {step: answer}} file, coercing JSON's string step keys to int."""
+    import json as _json
+
+    import yaml
+
+    text = Path(path).read_text(encoding="utf-8")
+    raw = _json.loads(text) if path.lower().endswith(".json") else yaml.safe_load(text)
+    if not isinstance(raw, dict):
+        raise ValueError("transcript must be a mapping of scenario_id -> {step: answer}")
+    return {
+        sid: {int(step): ans for step, ans in (steps or {}).items()}
+        for sid, steps in raw.items()
+    }
 
 
 def _cmd_drift(args: argparse.Namespace) -> int:
@@ -357,8 +430,6 @@ def _cmd_export(args: argparse.Namespace) -> int:
         return EXIT_BLOCKED
 
     if args.out:
-        from pathlib import Path
-
         Path(args.out).write_text(text, encoding="utf-8")
         n_excluded = len(ws.suite.candidate_cases) if not args.include_candidates else 0
         print(f"exported to {args.out}")
@@ -535,6 +606,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_mine(args)
     if args.command == "demo":
         return _cmd_demo(args)
+    if args.command == "scenarios":
+        return _cmd_scenarios(args)
 
     parser.error(f"unknown command {args.command!r}")  # pragma: no cover - argparse guards this
     return EXIT_INPUT_ERROR

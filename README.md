@@ -153,6 +153,36 @@ All of goldset's assertion types (`icontains`, `not-icontains`, `equals`, `regex
 supported set, so the hand-off is lossless — the only thing you add is the prompt and provider, which
 are your system, not the dataset.
 
+## Memory testing (experimental)
+
+Some regressions are **stateful** — a forgotten fact, a stale preference, a wrong-user association,
+cross-session leakage — and can't be a single `(input → expected)` row. The `goldset.scenarios`
+module grows the case model into a **scenario**: ordered turns tagged with `session_id` / `user_id`,
+with assertions that reference facts planted earlier. The four fault types become four assertion
+classes: **recall**, **freshness**, **attribution**, and **isolation** (a *negative* golden — "must
+not leak").
+
+Because a scenario *plants* the fact, the expected outcome is trustworthy **by construction** — memory
+testing sidesteps the "can't bootstrap gold from logs" problem. goldset **builds, versions, and
+checks** scenarios; an external runner replays the turns against your system and records the answers.
+
+```bash
+goldset scenarios build --out scenarios.yaml    # a starter suite covering all four classes
+# ... your runner replays each turn and writes a transcript {scenario_id: {step: answer}} ...
+goldset scenarios check scenarios.yaml --transcript transcript.json   # exit 2 if a check fails
+```
+
+```python
+from goldset.scenarios import Fact, build_freshness, check_scenario
+
+sc = build_freshness(Fact("u1", "plan", "Basic"), "Premium")   # plant Basic, update to Premium, probe
+check_scenario(sc, {3: "You're on the Premium plan."}).passed  # True
+check_scenario(sc, {3: "You're still on Basic."}).passed       # False — stale value caught
+```
+
+The checker is word-boundary substring matching (judge-free); a paraphrased recall can still evade
+it, so a semantic checker is future work — never a silent pass.
+
 ## Validated on real data
 
 Beyond the keyless `demo` (a planted-defect known-answer suite), goldset is validated on the public,

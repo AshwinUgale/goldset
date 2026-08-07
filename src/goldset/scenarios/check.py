@@ -111,6 +111,17 @@ def _evaluate(assertion: MemoryAssertion, answer: str) -> tuple[bool, str]:
     return False, f"{assertion.kind.value}: " + "; ".join(parts)
 
 
+def check_suite(
+    scenarios: list[Scenario], transcripts: dict[str, dict[int, str]]
+) -> list[ScenarioResult]:
+    """Check many scenarios at once. ``transcripts`` maps ``scenario_id -> {step -> answer}``.
+
+    A scenario with no transcript is evaluated against an empty one, so all its assertions come back
+    **unresolved** (fail closed) rather than being silently skipped.
+    """
+    return [check_scenario(s, transcripts.get(s.id, {})) for s in scenarios]
+
+
 def check_scenario(scenario: Scenario, transcript: dict[int, str]) -> ScenarioResult:
     """Evaluate every assertion in ``scenario`` against ``transcript`` (``{step -> answer}``).
 

@@ -28,7 +28,13 @@ from .builder import (
     build_recall,
     coverage,
 )
-from .check import AssertionResult, ScenarioResult, check_scenario
+from .check import AssertionResult, ScenarioResult, check_scenario, check_suite
+from .export import (
+    export_scenarios,
+    export_scenarios_yaml,
+    load_scenarios,
+    transcript_template,
+)
 from .models import (
     MemoryAssertion,
     MemoryAssertionKind,
@@ -42,6 +48,7 @@ __all__ = [
     "MemoryAssertion",
     "MemoryAssertionKind",
     "check_scenario",
+    "check_suite",
     "ScenarioResult",
     "AssertionResult",
     "Fact",
@@ -51,4 +58,8 @@ __all__ = [
     "build_isolation",
     "coverage",
     "MEMORY_FAULT_CLASSES",
+    "export_scenarios",
+    "export_scenarios_yaml",
+    "load_scenarios",
+    "transcript_template",
 ]
