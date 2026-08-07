@@ -131,6 +131,28 @@ promptfoo check without a provider hook, so they are carried in each test's `met
 disclosed — never silently dropped. Each exported test also carries its `goldset_id`, `trust_tier`,
 and `set_role` for traceability.
 
+### Stress-testing a suite with muteval
+
+Because the export is standard promptfoo, a goldset suite feeds straight into
+[muteval](https://pypi.org/project/muteval/) to ask *"how good is this suite?"* — muteval mutates the
+system under test and reports which cases catch the regressions. Add your prompt (the mutation
+target) to goldset's exported `tests` and point muteval's promptfoo adapter at it:
+
+```yaml
+# promptfooconfig.yaml
+prompts: ["You are a support agent. ... {{input}}"]   # your system under test
+providers: ["openai:gpt-4o-mini"]                      # your model
+tests: !include suite.yaml#tests                       # goldset's exported tests
+```
+
+```bash
+muteval --promptfoo promptfooconfig.yaml
+```
+
+All of goldset's assertion types (`icontains`, `not-icontains`, `equals`, `regex`) are in muteval's
+supported set, so the hand-off is lossless — the only thing you add is the prompt and provider, which
+are your system, not the dataset.
+
 ## Library
 
 ```python
