@@ -41,6 +41,7 @@ from .models import (
     Scenario,
     Turn,
 )
+from .nli import Entailer, NLIEntailment, load_nli
 
 __all__ = [
     "Turn",
@@ -62,4 +63,7 @@ __all__ = [
     "export_scenarios_yaml",
     "load_scenarios",
     "transcript_template",
+    "Entailer",
+    "NLIEntailment",
+    "load_nli",
 ]

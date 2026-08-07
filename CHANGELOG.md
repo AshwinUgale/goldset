@@ -17,7 +17,12 @@ All notable changes to this project are documented here. The format follows
   construction), plus a `coverage` report over the four-class taxonomy. A runner-agnostic export /
   load format (`export_scenarios` / `load_scenarios` / `transcript_template`), a `goldset scenarios
   build|check` CLI (exit 2 when a memory check fails), and a memory section in `goldset demo` (its
-  self-check now covers the four fault classes, 10/10).
+  self-check now covers the four fault classes, 10/10). An **optional NLI entailment tier** (the
+  `[nli]` extra) rescues paraphrased recalls the lexical tier misses — a pinned, local NLI
+  cross-encoder computing entailment (not cosine similarity, not an LLM judge), used only on the
+  positive/recall side and reported as a distinct model-graded tier; leakage/negative assertions
+  stay deterministic. Enable with `--nli` on `scenarios check` / `demo`; the default path is
+  unchanged and keyless.
 - Ingestion of JSONL / JSON logs with common field aliases, and a dependency-free PII
   detect-and-redact pass that runs before anything is stored (email, phone, SSN, Luhn-validated
   credit card, IPv4, API-key/bearer-token shapes), with an `extra_finder` hook for NER.

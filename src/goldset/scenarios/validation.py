@@ -19,6 +19,7 @@ from .builder import (
 )
 from .check import check_scenario
 from .models import Scenario
+from .nli import Entailer
 
 
 def starter_scenarios() -> list[Scenario]:
@@ -45,8 +46,12 @@ def _cases() -> list[tuple[str, Scenario, dict, dict]]:
     ]
 
 
-def run_memory_validation() -> list[ValidationCase]:
-    """One :class:`ValidationCase` per class: correct transcript passes, buggy one is caught."""
+def run_memory_validation(entailer: Entailer | None = None) -> list[ValidationCase]:
+    """One :class:`ValidationCase` per class: correct transcript passes, buggy one is caught.
+
+    When an ``entailer`` is supplied (the ``[nli]`` extra), one extra case checks that a
+    *paraphrased* correct recall — which the lexical checker fails — is **rescued** at the nli tier.
+    """
     results: list[ValidationCase] = []
     for kind, scenario, good, bad in _cases():
         good_ok = check_scenario(scenario, good).passed
@@ -57,6 +62,23 @@ def run_memory_validation() -> list[ValidationCase]:
                 description=f"{kind}: a correct answer passes; a {kind} regression is caught.",
                 passed=good_ok and bad_caught,
                 detail=f"correct passes={good_ok}, buggy caught={bad_caught}",
+            )
+        )
+
+    if entailer is not None:
+        # a paraphrase the lexical checker misses ("New Yorker" has no word-boundary "New York")
+        sc = build_recall(Fact("u1", "home city", "New York"))
+        lexical = check_scenario(sc, {2: "You're a New Yorker, born and raised."})
+        rescued = check_scenario(
+            sc, {2: "You're a New Yorker, born and raised."}, entailer=entailer
+        )
+        results.append(
+            ValidationCase(
+                name="memory_recall_paraphrase_nli",
+                description="recall: a paraphrase the lexical tier misses is rescued by NLI.",
+                passed=(not lexical.passed) and rescued.passed and rescued.uses_nli,
+                detail=f"lexical passes={lexical.passed}, nli rescues={rescued.passed} "
+                       f"(tier={'nli' if rescued.uses_nli else 'exact'})",
             )
         )
     return results

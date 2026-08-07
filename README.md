@@ -38,6 +38,9 @@ they do.
 4. **A holdout only stays honest if it stays uninspected.** `goldset` locks role changes, counts
    holdout inspections, and warns when the holdout is compromised — but it cannot enforce discipline
    once data leaves it.
+5. **Semantic recall matching is model-graded, not exact.** In the memory module, the optional NLI
+   tier that rescues paraphrased recalls is entailment (probabilistic), reported as a distinct lower
+   tier. Leakage / negative assertions remain deterministic and never use a model.
 
 ## Quick start
 
@@ -180,8 +183,17 @@ check_scenario(sc, {3: "You're on the Premium plan."}).passed  # True
 check_scenario(sc, {3: "You're still on Basic."}).passed       # False — stale value caught
 ```
 
-The checker is word-boundary substring matching (judge-free); a paraphrased recall can still evade
-it, so a semantic checker is future work — never a silent pass.
+The checker is word-boundary matching (judge-free, the top trust tier). An **optional NLI entailment
+tier** (the `[nli]` extra) rescues *paraphrased* recalls the lexical tier misses — it computes
+`entailment(answer ⊨ "the <field> is <fact>")` with a small, pinned, local NLI cross-encoder (not
+cosine similarity, which would pass a wrong-but-similar answer; not an LLM judge). It is used **only
+on the positive/recall side**, labeled as a distinct model-graded tier; **leakage/negative
+assertions stay deterministic** and never touch a model.
+
+```bash
+pip install "goldset[nli]"
+goldset scenarios check scenarios.yaml --transcript transcript.json --nli
+```
 
 ## Validated on real data
 

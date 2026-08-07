@@ -32,6 +32,7 @@ from .roles import RoleLockError, assign_roles, inspect_holdout, lock_roles
 from .scenarios import coverage
 from .scenarios.check import check_suite
 from .scenarios.export import export_scenarios_yaml, load_scenarios
+from .scenarios.nli import load_nli
 from .scenarios.validation import run_memory_validation, starter_scenarios
 from .selection import select_candidates
 from .taxonomy import load_taxonomy
@@ -204,6 +205,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="run the keyless planted-defect validation suite (self-checks; no inputs)",
     )
     p_demo.add_argument("--html", default=None, help="also write a self-contained HTML report here")
+    p_demo.add_argument(
+        "--nli", action="store_true",
+        help="also run the NLI paraphrase-recall check (needs the [nli] extra + a model download)",
+    )
 
     # -- scenarios (experimental memory module) ------------------------------------
     p_scen = sub.add_parser(
@@ -219,13 +224,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--transcript", required=True,
         help="a {scenario_id: {step: answer}} file (.json/.yaml) produced by your runner",
     )
+    p_sc.add_argument(
+        "--nli", action="store_true",
+        help="enable the NLI recall tier for paraphrase rescue (needs the [nli] extra)",
+    )
 
     return parser
 
 
 def _cmd_demo(args: argparse.Namespace) -> int:
     results = run_validation()
-    memory = run_memory_validation()
+    entailer = _maybe_load_nli(args.nli)
+    memory = run_memory_validation(entailer)
     print("goldset validation (planted-defect known-answer suite):")
     for r in results:
         print(f"  [{'PASS' if r.passed else 'FAIL'}] {r.name} - {r.detail}")
@@ -243,6 +253,17 @@ def _cmd_demo(args: argparse.Namespace) -> int:
         # ensure the renderer stays exercised even without --html
         render_html()
     return EXIT_OK if ok else EXIT_GATE
+
+
+def _maybe_load_nli(requested: bool):
+    """Load the NLI entailer only when requested; warn (don't fail) if the extra is absent."""
+    if not requested:
+        return None
+    entailer = load_nli()
+    if entailer is None:
+        print("  NLI requested but the [nli] extra is not installed; using the lexical tier only.",
+              file=sys.stderr)
+    return entailer
 
 
 def _cmd_scenarios(args: argparse.Namespace) -> int:
@@ -263,11 +284,13 @@ def _cmd_scenarios(args: argparse.Namespace) -> int:
         except (FileNotFoundError, ValueError) as exc:
             print(f"scenarios check input error: {exc}", file=sys.stderr)
             return EXIT_INPUT_ERROR
-        results = check_suite(scenarios, transcripts)
+        entailer = _maybe_load_nli(args.nli)
+        results = check_suite(scenarios, transcripts, entailer=entailer)
         n_pass = sum(r.passed for r in results)
         for r in results:
             status = "PASS" if r.passed else ("UNRESOLVED" if r.unresolved else "FAIL")
-            print(f"  [{status}] {r.scenario_id} ({r.fault_class})")
+            tier = " (nli)" if r.uses_nli else ""
+            print(f"  [{status}] {r.scenario_id} ({r.fault_class}){tier}")
             for a in r.failed:
                 print(f"      - {a.detail}")
         print(f"\n{n_pass}/{len(results)} scenario(s) passed")
