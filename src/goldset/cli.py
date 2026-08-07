@@ -28,9 +28,11 @@ from .ingest import IngestError, ingest_file
 from .labeling import now_iso, run_labeling
 from .models import SetRole
 from .priority import mine_failures
+from .report import render_html, write_html
 from .roles import RoleLockError, assign_roles, inspect_holdout, lock_roles
 from .selection import select_candidates
 from .taxonomy import load_taxonomy
+from .validation import all_passed, run_validation
 from .versioning import apply_bump, get_version
 from .workspace import DEFAULT_WORKSPACE, Workspace
 
@@ -39,10 +41,8 @@ EXIT_GATE = 1
 EXIT_BLOCKED = 2
 EXIT_INPUT_ERROR = 3
 
-# Subcommands not yet implemented, with the phase that will land each.
-_PLANNED: dict[str, str] = {
-    "demo": "Phase 7 (keyless planted-defect demo)",
-}
+# All subcommands are implemented.
+_PLANNED: dict[str, str] = {}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -198,10 +198,34 @@ def build_parser() -> argparse.ArgumentParser:
         "--cost-threshold", type=float, default=None, help="high-cost signal cutoff"
     )
 
+    # -- demo (Phase 7) ----------------------------------------------------------------------
+    p_demo = sub.add_parser(
+        "demo",
+        help="run the keyless planted-defect validation suite (self-checks; no inputs)",
+    )
+    p_demo.add_argument("--html", default=None, help="also write a self-contained HTML report here")
+
     # -- planned (later phases) --------------------------------------------------------------
     for name, phase in _PLANNED.items():
         sub.add_parser(name, help=f"[not yet implemented - {phase}]")
     return parser
+
+
+def _cmd_demo(args: argparse.Namespace) -> int:
+    results = run_validation()
+    print("goldset validation (planted-defect known-answer suite):")
+    for r in results:
+        print(f"  [{'PASS' if r.passed else 'FAIL'}] {r.name} - {r.detail}")
+    ok = all_passed(results)
+    print(f"\n{'all checks passed' if ok else 'SOME CHECKS FAILED'} "
+          f"({sum(r.passed for r in results)}/{len(results)})")
+    if args.html:
+        write_html(args.html)
+        print(f"wrote HTML report to {args.html}")
+    else:
+        # ensure the renderer stays exercised even without --html
+        render_html()
+    return EXIT_OK if ok else EXIT_GATE
 
 
 def _cmd_drift(args: argparse.Namespace) -> int:
@@ -517,6 +541,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_drift(args)
     if args.command == "mine":
         return _cmd_mine(args)
+    if args.command == "demo":
+        return _cmd_demo(args)
 
     if args.command in _PLANNED:
         print(

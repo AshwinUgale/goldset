@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from goldset import __version__
-from goldset.cli import EXIT_INPUT_ERROR, EXIT_OK, main
+from goldset.cli import EXIT_OK, main
 
 
 def test_version(capsys):
@@ -20,8 +20,11 @@ def test_no_command_prints_help_and_exits_ok(capsys):
     assert "goldset" in capsys.readouterr().out
 
 
-def test_planned_command_reports_landing_phase(capsys):
-    assert main(["demo"]) == EXIT_INPUT_ERROR
-    err = capsys.readouterr().err
-    assert "not implemented yet" in err
-    assert "Phase 7" in err
+def test_all_documented_commands_are_registered():
+    # every pipeline stage has a real subcommand (nothing left as a placeholder)
+    from goldset.cli import build_parser
+
+    sub = next(a for a in build_parser()._actions if hasattr(a, "choices") and a.choices)
+    for cmd in ("ingest", "cluster", "coverage", "select", "label", "export", "roles",
+                "version", "drift", "mine", "demo"):
+        assert cmd in sub.choices

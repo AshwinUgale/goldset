@@ -34,13 +34,16 @@ Under construction, phased build (one logical commit per phase). See
 [`golden-set-builder/progress/`](../aie/roadmap/golden-set-builder/progress/) in the roadmap repo
 for the milestone checklist and log.
 
-- **Phase 0 — scaffold + data model + candidate-vs-golden gate** ✅
-- **Phase 1 — ingest (JSONL) + PII detect/redact before store** ✅
-- **Phase 2 — embed + cluster by intent + relative coverage** ✅
-- **Phase 3 — dedup + priority preservation + candidate selection** ✅
-- **Phase 4 — human-in-the-loop labeling + export gate + promptfoo exporter** ✅ **(spec MVP reached)**
-- Phases 5–7 — dev/regression/holdout split, drift + failure mining + external taxonomy,
-  validation suite + HTML report + demo + CI *(Full)*
+All phases complete — **spec Full scope (§III.11) reached.**
+
+- **Phase 0** — scaffold + data model + candidate-vs-golden gate ✅
+- **Phase 1** — ingest (JSONL) + PII detect/redact before store ✅
+- **Phase 2** — embed + cluster by intent + relative coverage ✅
+- **Phase 3** — dedup + priority preservation + candidate selection ✅
+- **Phase 4** — human-in-the-loop labeling + export gate + promptfoo exporter ✅ **(MVP)**
+- **Phase 5** — dev/regression/holdout split + versioned store ✅
+- **Phase 6** — drift detection + failure mining + external-taxonomy coverage ✅
+- **Phase 7** — planted-defect validation suite + HTML report + `demo` + CI ✅ **(Full)**
 
 ## The pipeline (working today)
 
@@ -49,9 +52,28 @@ goldset ingest ./logs.jsonl --out ws.json      # read + redact PII before anythi
 goldset cluster --workspace ws.json            # embed + cluster inputs into candidate intents
 goldset coverage --workspace ws.json           # relative coverage of the derived taxonomy
 goldset select --workspace ws.json             # medoid + boundary + MMR + preserved, deduped
+goldset select --workspace ws.json             # medoid + boundary + MMR + preserved, deduped
 goldset label --workspace ws.json              # REQUIRED: confirm each expected outcome
+goldset roles --workspace ws.json --lock       # deterministic dev/regression/holdout split, locked
 goldset export --workspace ws.json --out suite.yaml   # golden promptfoo suite (blocked until confirmed)
+
+# ongoing
+goldset drift ./new_traffic.jsonl --workspace ws.json     # new intents not yet represented
+goldset coverage --workspace ws.json --taxonomy intents.yaml   # absolute coverage vs a spec
+goldset mine --workspace ws.json               # failure-mining backlog (signal-bearing, unconfirmed)
+goldset version --workspace ws.json --bump minor --reason "added cases"
 ```
+
+## Try it with no inputs
+
+```bash
+goldset demo               # runs the planted-defect validation suite; self-checks (exit 1 on failure)
+goldset demo --html report.html   # + a self-contained HTML report
+```
+
+`demo` plants known problems (duplicates, a rare escalation, a coverage gap, an unconfirmed case, a
+locked holdout) and proves the tool recovers each — the known-answer test every diagnostic here
+ships (spec §III.10).
 
 ## Install (dev)
 
