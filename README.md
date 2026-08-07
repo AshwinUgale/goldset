@@ -1,0 +1,58 @@
+# goldset — Golden-Set Builder
+
+Turn production traffic into a **versioned, deduplicated, coverage-tracked** regression suite —
+with a mandatory human/oracle confirmation step and an enforced dev/regression/holdout split, so
+trust is never fabricated and the benchmark never quietly degrades into a tuning set.
+
+## What this can't do (read this first)
+
+1. **It accelerates curation; it does not manufacture ground truth.** Mined logs give you inputs
+   and the model's *past* outputs — which may be wrong. goldset proposes candidates and shows the
+   logged output *as a suggestion*; a human (or a genuinely trusted grader) sets each expected
+   outcome. It is a **curation accelerator, not a gold factory**.
+2. **Coverage is relative to your observed traffic, not absolute.** A taxonomy derived from your
+   traffic can only "cover" intents that already appeared; behaviours users never tried are
+   invisible. Supply an external taxonomy to measure coverage against a spec.
+3. **Edge-case mining quality is capped by the outcome signals in your logs.** No thumbs-down /
+   escalation / error signals → only frequency-based mining is possible (common, not hard, cases).
+4. **A holdout only stays honest if it stays uninspected.** The tool locks role changes, controls
+   holdout access, and warns when the holdout may be compromised — but it cannot enforce discipline
+   once data leaves it.
+
+## Why it's built this way
+
+A golden set is only golden if each case has a *trusted* expected output. The tempting shortcut —
+trusting the logged model output as "correct" — silently encodes the model's own mistakes as
+ground truth, so every future regression test enshrines those errors. goldset's spine is therefore
+a **candidate-vs-golden gate**: a case is golden only once it is *confirmed* (a human/oracle set the
+outcome) **and** carries a checkable *contract* (assertions or, for deterministic tasks, an exact
+output). Export-as-golden is blocked until every case passes that gate.
+
+## Status
+
+Under construction, phased build (one logical commit per phase). See
+[`golden-set-builder/progress/`](../aie/roadmap/golden-set-builder/progress/) in the roadmap repo
+for the milestone checklist and log.
+
+- **Phase 0 — scaffold + data model + candidate-vs-golden gate** ✅
+- Phase 1 — ingest (JSONL) + PII detect/redact before store
+- Phase 2 — embed + cluster by intent + relative coverage
+- Phase 3 — dedup + priority preservation + candidate selection
+- Phase 4 — human-in-the-loop labeling + export gate + promptfoo exporter *(MVP)*
+- Phases 5–7 — dev/regression/holdout split, drift + failure mining + external taxonomy,
+  validation suite + HTML report + demo + CI *(Full)*
+
+## Install (dev)
+
+```bash
+pip install -e ".[dev]"
+pytest -q
+```
+
+Core is dependency-light (`numpy` + `pyyaml` + stdlib). Heavy integrations — real sentence
+embeddings, HDBSCAN clustering, Presidio NER PII — live behind extras (`embeddings`, `cluster`,
+`pii`) so the core and its tests run offline and keyless.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

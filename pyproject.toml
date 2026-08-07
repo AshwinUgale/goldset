@@ -1,0 +1,70 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "goldset"
+version = "0.1.0"
+description = "Turn production traffic into a versioned, deduplicated, coverage-tracked regression suite — a curation accelerator, not a gold factory."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Ashwin Ugale" }]
+keywords = [
+    "llm", "evaluation", "golden-set", "regression-testing", "curation",
+    "clustering", "coverage", "drift", "observability", "pii",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Intended Audience :: Developers",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
+
+# Light core: numpy + pyyaml + stdlib only. Heavy integrations live behind extras so the
+# core (data model, gates, dedup math, export) installs and tests offline with no ML stack.
+dependencies = [
+    "numpy>=1.21",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Real sentence-embeddings for intent clustering / dedup. The core ships a deterministic,
+# dependency-free embedder so the whole test/validation path runs offline and keyless.
+embeddings = ["sentence-transformers>=2.2"]
+# Density-based intent clustering. The core ships a deterministic fallback clusterer.
+cluster = ["hdbscan>=0.8", "scikit-learn>=1.0"]
+# NER-based PII detection on top of the built-in regex redactor (which needs no extras).
+pii = ["presidio-analyzer>=2.2", "presidio-anonymizer>=2.2"]
+# Everything needed to run the full test suite.
+dev = [
+    "pytest>=7",
+    "ruff>=0.4",
+]
+
+[project.scripts]
+goldset = "goldset.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/AshwinUgale/goldset"
+Repository = "https://github.com/AshwinUgale/goldset"
+Issues = "https://github.com/AshwinUgale/goldset/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/goldset"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
