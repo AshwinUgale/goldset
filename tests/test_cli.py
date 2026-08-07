@@ -21,7 +21,7 @@ def test_no_command_prints_help_and_exits_ok(capsys):
 
 
 def test_planned_command_reports_landing_phase(capsys):
-    assert main(["dedup"]) == EXIT_INPUT_ERROR
+    assert main(["label"]) == EXIT_INPUT_ERROR
     err = capsys.readouterr().err
     assert "not implemented yet" in err
-    assert "Phase 3" in err
+    assert "Phase 4" in err

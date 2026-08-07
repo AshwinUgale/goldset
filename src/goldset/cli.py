@@ -22,6 +22,7 @@ from . import __version__
 from .clustering import cluster_entries
 from .coverage import relative_coverage
 from .ingest import IngestError, ingest_file
+from .selection import select_candidates
 from .workspace import DEFAULT_WORKSPACE, Workspace
 
 EXIT_OK = 0
@@ -31,7 +32,6 @@ EXIT_INPUT_ERROR = 3
 
 # Subcommands not yet implemented, with the phase that will land each.
 _PLANNED: dict[str, str] = {
-    "dedup": "Phase 3 (dedup + priority preservation + selection)",
     "label": "Phase 4 (human-in-the-loop labeling)",
     "export": "Phase 4 (export gate + promptfoo)",
     "roles": "Phase 5 (dev/regression/holdout split)",
@@ -92,10 +92,78 @@ def build_parser() -> argparse.ArgumentParser:
     p_cov.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
     p_cov.add_argument("--include-noise", action="store_true", help="count the noise bucket too")
 
+    # -- select (Phase 3) --------------------------------------------------------------------
+    p_sel = sub.add_parser(
+        "select",
+        help="build the candidate case pool (medoid + boundary + MMR + preserved), deduped",
+    )
+    p_sel.add_argument("--workspace", default=DEFAULT_WORKSPACE, help="workspace file")
+    p_sel.add_argument(
+        "--per-cluster", type=int, default=3, help="max cases per intent cluster (default 3)"
+    )
+    p_sel.add_argument(
+        "--dedup-threshold", type=float, default=0.92,
+        help="cosine at/above which candidates merge as duplicates (default 0.92)",
+    )
+    p_sel.add_argument(
+        "--review-band", type=float, default=0.05,
+        help="width of the borderline band just below the dedup threshold (default 0.05)",
+    )
+    p_sel.add_argument(
+        "--no-preserve-signals", action="store_true",
+        help="do NOT force-preserve signal-bearing / rare cases (frequency-only)",
+    )
+    p_sel.add_argument(
+        "--cost-threshold", type=float, default=None,
+        help="preserve entries whose signalled cost is at or above this",
+    )
+    p_sel.add_argument("--out", default=None, help="write to this file (default: in place)")
+
     # -- planned (later phases) --------------------------------------------------------------
     for name, phase in _PLANNED.items():
         sub.add_parser(name, help=f"[not yet implemented — {phase}]")
     return parser
+
+
+def _cmd_select(args: argparse.Namespace) -> int:
+    ws = _load_ws(args.workspace)
+    if ws is None:
+        return EXIT_INPUT_ERROR
+    if ws.clustering is None:
+        print("no clustering found; run `goldset cluster` first.", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+
+    result = select_candidates(
+        ws,
+        per_cluster=args.per_cluster,
+        dedup_threshold=args.dedup_threshold,
+        review_band=args.review_band,
+        preserve_signals=not args.no_preserve_signals,
+        cost_threshold=args.cost_threshold,
+    )
+
+    # Merge into the suite without clobbering any already-confirmed cases (same id = same input).
+    existing = {c.id for c in ws.suite.cases}
+    added = [c for c in result.cases if c.id not in existing]
+    ws.suite.extend(added)
+    ws.meta["selection"] = result.to_dict()
+    ws.save(args.out or args.workspace)
+
+    st = result.stats
+    print(f"selected {len(result.cases)} candidate case(s) ({len(added)} new)")
+    print(f"  by reason: {st['by_reason']}")
+    print(f"  deduped {st['n_deduped']} near-duplicate(s); {st['n_borderline']} borderline pair(s)")
+    if not st["signals_present"]:
+        print(
+            "  NOTE: no outcome signals found in the logs — failure mining is frequency-only "
+            "(edge-case quality is capped; see limitations).",
+            file=sys.stderr,
+        )
+    if result.dedup and result.dedup.borderline:
+        print("  borderline merges to review (not auto-merged):")
+        for b in result.dedup.borderline[:5]:
+            print(f"    {b[0]} ~ {b[1]}  (sim {b[2]:.3f})")
+    return EXIT_OK
 
 
 def _load_ws(path: str) -> Workspace | None:
@@ -194,6 +262,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_cluster(args)
     if args.command == "coverage":
         return _cmd_coverage(args)
+    if args.command == "select":
+        return _cmd_select(args)
 
     if args.command in _PLANNED:
         print(
