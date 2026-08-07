@@ -12,8 +12,9 @@ All notable changes to this project are documented here. The format follows
   turns) so stateful memory regressions can be tested. The four fault types are four assertion
   classes — `recall`, `freshness`, `attribution`, `isolation` (a negative golden) — with a
   deterministic, word-boundary-aware checker that fails closed on a missing answer. goldset builds,
-  versions, and checks scenarios; an external runner executes them. Scenario *builder* and export to
-  follow.
+  versions, and checks scenarios; an external runner executes them. A **scenario builder** constructs
+  plant-then-probe scenarios for each fault class (so the expected outcome is trustworthy by
+  construction), plus a `coverage` report over the four-class taxonomy. Export + CLI to follow.
 - Ingestion of JSONL / JSON logs with common field aliases, and a dependency-free PII
   detect-and-redact pass that runs before anything is stored (email, phone, SSN, Luhn-validated
   credit card, IPv4, API-key/bearer-token shapes), with an `extra_finder` hook for NER.

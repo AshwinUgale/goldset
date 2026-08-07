@@ -19,6 +19,15 @@ produced.
 
 from __future__ import annotations
 
+from .builder import (
+    MEMORY_FAULT_CLASSES,
+    Fact,
+    build_attribution,
+    build_freshness,
+    build_isolation,
+    build_recall,
+    coverage,
+)
 from .check import AssertionResult, ScenarioResult, check_scenario
 from .models import (
     MemoryAssertion,
@@ -35,4 +44,11 @@ __all__ = [
     "check_scenario",
     "ScenarioResult",
     "AssertionResult",
+    "Fact",
+    "build_recall",
+    "build_freshness",
+    "build_attribution",
+    "build_isolation",
+    "coverage",
+    "MEMORY_FAULT_CLASSES",
 ]
