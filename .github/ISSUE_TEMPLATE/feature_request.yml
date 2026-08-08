@@ -1,0 +1,27 @@
+name: Feature request / idea
+description: Suggest an exporter, PII detector, clustering path, or improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem / use case
+      description: What curation/coverage/drift workflow does goldset not support yet?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed idea
+      description: A new exporter (deepeval / muteval)? a PII detector? a clustering/embedder path? Rough is fine.
+  - type: checkboxes
+    id: kind
+    attributes:
+      label: Kind (optional)
+      options:
+        - label: New exporter (deepeval / muteval / …)
+        - label: New PII detector / redactor
+        - label: Embedding / clustering path
+        - label: Drift / coverage / mining
+        - label: CLI / report / UX
+        - label: Docs / examples
